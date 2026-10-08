@@ -1,0 +1,34 @@
+name: Unreal Engine Code Linting
+
+on:
+  push:
+    paths:
+      - 'Source/**.cpp'
+      - 'Source/**.h'
+
+  pull_request:
+    paths:
+      - 'Source/**.cpp'
+      - 'Source/**.h'
+
+jobs:
+  clang-format:
+    name: Check Code Formatting
+    runs-on: ubuntu-latest
+
+    steps:
+      # Step 1: Check out the repository code
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      # Step 2: Run Clang-Format Linter
+      - name: Run Clang-Format Lint
+        uses: cpp-linter/cpp-linter-action@v2
+        id: linter
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          style: 'file'       # Tells the action to look for your .clang-format file
+          extensions: 'h,cpp' # Scans header and source files
+          lines-changed-only: true # Only lints lines changed in the PR, not the whole project
+          tidy-checks: '-*' # Disables clang-tidy checks so only clang-format is used

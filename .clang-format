@@ -1,0 +1,51 @@
+# Predefined baseline style
+BasedOnStyle: LLVM
+Language: Cpp
+
+# Indentation rules
+IndentWidth: 4
+TabWidth: 4
+UseTab: Always
+AccessModifierOffset: -4
+
+# Alignment rules
+AlignAfterOpenBracket: DontAlign
+AlignEscapedNewlines: Right
+AlignTrailingComments: true
+AlignOperands: false
+AlignConsecutiveAssignments: false
+AlignConsecutiveDeclarations: false
+
+# Brace Rules
+BreakBeforeBraces: Allman
+AllowShortBlocksOnASingleLine: false
+AllowShortCaseLabelsOnASingleLine: true
+AllowShortFunctionsOnASingleLine: InlineOnly
+AllowShortIfStatementsOnASingleLine: false
+AllowShortLoopsOnASingleLine: false
+
+# Function and Argument parameters
+BinPackArguments: false
+BinPackParameters: false
+AllowAllParametersOfDeclarationOnNextLine: false
+AllowAllArgumentsOnNextLine: false
+PointerAlignment: Left
+
+# Prevents multi-line string literals from breaking
+BreakStringLiterals: false
+
+# Prevents arbitrary wrapping of long Unreal macro strings/functions
+ColumnLimit: 0
+
+# Prevents reordering of Unreal Engine header includes
+SortIncludes: false
+
+# Recognizes Unreal Engine reflection macros
+StatementMacros:
+  - UPROPERTY
+  - UFUNCTION
+  - UCLASS
+  - USTRUCT
+  - UENUM
+  - UINTERFACE
+  - GENERATED_BODY
