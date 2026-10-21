@@ -8,6 +8,7 @@
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
 #include "InputActionValue.h"
+#include "Components/BoxComponent.h"
 
 AFighter::AFighter()
 {
@@ -26,11 +27,26 @@ AFighter::AFighter()
 
     // Allow movement into and out of the background.
     GetCharacterMovement()->SetPlaneConstraintEnabled(false);
+
+    // Create the attack hitbox
+	AttackHitbox = CreateDefaultSubobject<UBoxComponent>(TEXT("AttackHitbox"));
+	AttackHitbox->SetupAttachment(GetMesh());
+	AttackHitbox->SetBoxExtent(FVector(20.0f, 20.0f, 20.0f));
+	AttackHitbox->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	AttackHitbox->SetCollisionObjectType(ECC_WorldDynamic);
+	AttackHitbox->SetCollisionResponseToAllChannels(ECR_Ignore);
+	AttackHitbox->SetCollisionResponseToChannel(ECC_Pawn, ECR_Overlap);
+	AttackHitbox->SetGenerateOverlapEvents(true);
 }
 
 void AFighter::BeginPlay()
 {
     Super::BeginPlay();
+
+    // Bind attack hitbox overlap event
+	AttackHitbox->OnComponentBeginOverlap.AddDynamic(
+		this,
+		&AFighter::OnAttackHitboxOverlap);
 
     CurrentHealth = MaxHealth;
 
@@ -75,29 +91,31 @@ bool AFighter::IsFacingOpponent() const
 
 void AFighter::FaceOpponent()
 {
-    if (!IsValid(Opponent.Get()))
-    {
-        return;
-    }
+	if (!IsValid(Opponent.Get()))
+	{
+		return;
+	}
 
-    const float OpponentXOffset =
-        Opponent->GetActorLocation().X - GetActorLocation().X;
+	const float OpponentXOffset =
+		Opponent->GetActorLocation().X - GetActorLocation().X;
 
-    if (FMath::Abs(OpponentXOffset) < 10.0f)
-    {
-        return;
-    }
+	if (FMath::Abs(OpponentXOffset) < 10.0f)
+	{
+		return;
+	}
 
-    const float TargetYaw =
-        OpponentXOffset > 0.0f ? 0.0f : 180.0f;
+	const float TargetYaw =
+		OpponentXOffset > 0.0f ? 0.0f : 180.0f;
 
-    SetActorRotation(FRotator(0.0f, TargetYaw, 0.0f));
+	SetActorRotation(FRotator(0.0f, TargetYaw, 0.0f));
 }
 
 // Movement
 void AFighter::Tick(float DeltaTime)
 {
     Super::Tick(DeltaTime);
+
+    FaceOpponent();
 
     const float CurrentTime = GetWorld()->GetTimeSeconds();
 
@@ -610,20 +628,123 @@ void AFighter::CancelSidestep()
 // Attacks
 void AFighter::LeftPunch()
 {
+	if (bIsAttacking)
+	{
+		return;
+	}
+
+	bIsAttacking = true;
+
+	EnableAttackHitbox();
+
+    GetWorldTimerManager().SetTimer(
+		AttackHitboxTimerHandle,
+		this,
+		&AFighter::DisableAttackHitbox,
+		0.2f,
+		false);
+
     UE_LOG(LogTemp, Log, TEXT("Left Punch"));
 }
 
 void AFighter::RightPunch()
 {
+	if (bIsAttacking)
+	{
+		return;
+	}
+
+	bIsAttacking = true;
+
+	EnableAttackHitbox();
+
+	GetWorldTimerManager().SetTimer(
+		AttackHitboxTimerHandle,
+		this,
+		&AFighter::DisableAttackHitbox,
+		0.2f,
+		false);
+
     UE_LOG(LogTemp, Log, TEXT("Right Punch"));
 }
 
 void AFighter::LeftKick()
 {
+	if (bIsAttacking)
+	{
+		return;
+	}
+
+	bIsAttacking = true;
+
+	EnableAttackHitbox();
+
+	GetWorldTimerManager().SetTimer(
+		AttackHitboxTimerHandle,
+		this,
+		&AFighter::DisableAttackHitbox,
+		0.2f,
+		false);
+
     UE_LOG(LogTemp, Log, TEXT("Left Kick"));
 }
 
 void AFighter::RightKick()
 {
+	if (bIsAttacking)
+	{
+		return;
+	}
+
+	bIsAttacking = true;
+
+	EnableAttackHitbox();
+
+	GetWorldTimerManager().SetTimer(
+		AttackHitboxTimerHandle,
+		this,
+		&AFighter::DisableAttackHitbox,
+		0.2f,
+		false);
+
     UE_LOG(LogTemp, Log, TEXT("Right Kick"));
+}
+
+void AFighter::EnableAttackHitbox()
+{
+	bHasHitOpponent = false;
+
+	AttackHitbox->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+}
+
+void AFighter::DisableAttackHitbox()
+{
+	bIsAttacking = false;
+
+	AttackHitbox->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+}
+
+void AFighter::OnAttackHitboxOverlap(
+	UPrimitiveComponent* OverlappedComponent,
+	AActor* OtherActor,
+	UPrimitiveComponent* OtherComp,
+	int32 OtherBodyIndex,
+	bool bFromSweep,
+	const FHitResult& SweepResult)
+{
+	if (!IsValid(OtherActor) || OtherActor == this || bHasHitOpponent)
+	{
+		return;
+	}
+
+	AFighter* HitFighter = Cast<AFighter>(OtherActor);
+
+	if (!HitFighter)
+	{
+		return;
+	}
+
+    bHasHitOpponent = true;
+
+	UE_LOG(LogTemp, Log, TEXT("Attack hit another fighter!"));
 }
