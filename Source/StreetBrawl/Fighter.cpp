@@ -51,6 +51,7 @@ void AFighter::BeginPlay()
     CurrentHealth = MaxHealth;
 
     FaceOpponent();
+
 }
 
 // Facing
@@ -91,21 +92,14 @@ bool AFighter::IsFacingOpponent() const
 
 void AFighter::FaceOpponent()
 {
-	if (!IsValid(Opponent.Get()))
+	const FVector OpponentOffset = GetHorizontalOpponentOffset();
+
+	if (OpponentOffset.SizeSquared() < 100.0f)
 	{
 		return;
 	}
 
-	const float OpponentXOffset =
-		Opponent->GetActorLocation().X - GetActorLocation().X;
-
-	if (FMath::Abs(OpponentXOffset) < 10.0f)
-	{
-		return;
-	}
-
-	const float TargetYaw =
-		OpponentXOffset > 0.0f ? 0.0f : 180.0f;
+	const float TargetYaw = OpponentOffset.Rotation().Yaw;
 
 	SetActorRotation(FRotator(0.0f, TargetYaw, 0.0f));
 }
