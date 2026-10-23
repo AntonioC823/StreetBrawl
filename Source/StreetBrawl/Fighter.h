@@ -32,9 +32,9 @@ public:
         Category = "Fighter|Stats")
     float CurrentHealth = 100.0f;
 
-    UPROPERTY(EditInstanceOnly, BlueprintReadOnly,
-        Category = "Fighter|Combat")
-    TObjectPtr<AFighter> Opponent = nullptr;
+    UPROPERTY(EditInstanceOnly, BlueprintReadWrite, 
+        Category = "Fighter|Combat", meta = (ExposeOnSpawn = "true"))
+	TObjectPtr<AFighter> Opponent = nullptr;
 
     void FaceOpponent();
     void CancelSidestep();
