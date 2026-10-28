@@ -42,7 +42,7 @@ public:
 
     UPROPERTY(EditAnywhere, Category = "Configure Camera",
         meta = (DisplayPriority = "6"))
-    float HeightOffset = 100.0f;
+    float HeightOffset = 20.0f;
 
     UPROPERTY(EditAnywhere, Category = "Configure Camera",
         meta = (DisplayPriority = "7", ClampMin = "0.0"))
