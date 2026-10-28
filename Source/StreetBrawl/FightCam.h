@@ -19,13 +19,13 @@ public:
     virtual void Tick(float DeltaTime) override;
 
     // Fighters
-    UPROPERTY(EditInstanceOnly, Category = "Configure Camera",
-        meta = (DisplayPriority = "1"))
-    TObjectPtr<AActor> Player1 = nullptr;
+	UPROPERTY(EditInstanceOnly, BlueprintReadWrite, 
+        Category = "Configure Camera", meta = (DisplayPriority = "1", ExposeOnSpawn = "true"))
+	TObjectPtr<AActor> Player1 = nullptr;
 
-    UPROPERTY(EditInstanceOnly, Category = "Configure Camera",
-        meta = (DisplayPriority = "2"))
-    TObjectPtr<AActor> Player2 = nullptr;
+	UPROPERTY(EditInstanceOnly, BlueprintReadWrite, 
+        Category = "Configure Camera", meta = (DisplayPriority = "2", ExposeOnSpawn = "true"))
+	TObjectPtr<AActor> Player2 = nullptr;
 
     // Position and zoom
     UPROPERTY(EditAnywhere, Category = "Configure Camera",
