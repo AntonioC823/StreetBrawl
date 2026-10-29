@@ -9,6 +9,7 @@
 #include "EnhancedInputSubsystems.h"
 #include "InputActionValue.h"
 #include "Components/BoxComponent.h"
+#include "Animation/AnimMontage.h"
 
 AFighter::AFighter()
 {
@@ -28,27 +29,122 @@ AFighter::AFighter()
     // Allow movement into and out of the background.
     GetCharacterMovement()->SetPlaneConstraintEnabled(false);
 
-    // Create the attack hitbox
-	AttackHitbox = CreateDefaultSubobject<UBoxComponent>(TEXT("AttackHitbox"));
-	AttackHitbox->SetupAttachment(GetMesh());
-	AttackHitbox->SetBoxExtent(FVector(20.0f, 20.0f, 20.0f));
-	AttackHitbox->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	AttackHitbox->SetCollisionObjectType(ECC_WorldDynamic);
-	AttackHitbox->SetCollisionResponseToAllChannels(ECR_Ignore);
-	AttackHitbox->SetCollisionResponseToChannel(ECC_Pawn, ECR_Overlap);
-	AttackHitbox->SetGenerateOverlapEvents(true);
+    // Helper for creating attack hitboxes attached to skeletal bones
+	auto CreateHitbox = [this](const FName ComponentName,
+							const FName BoneName,
+							const FVector& BoxExtent)
+	{
+		UBoxComponent* Hitbox =
+			CreateDefaultSubobject<UBoxComponent>(ComponentName);
+
+		Hitbox->SetupAttachment(GetMesh(), BoneName);
+		Hitbox->SetBoxExtent(BoxExtent);
+		Hitbox->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Hitbox->SetCollisionObjectType(ECC_WorldDynamic);
+		Hitbox->SetCollisionResponseToAllChannels(ECR_Ignore);
+		Hitbox->SetCollisionResponseToChannel(ECC_WorldDynamic, ECR_Overlap);
+		Hitbox->SetGenerateOverlapEvents(true);
+
+		return Hitbox;
+	};
+
+	// Hands
+	LeftHandHitbox = CreateHitbox(TEXT("LeftHandHitbox"), TEXT("hand_l"), FVector(7.0f, 6.0f, 8.0f));
+	RightHandHitbox = CreateHitbox(TEXT("RightHandHitbox"), TEXT("hand_r"), FVector(7.0f, 6.0f, 8.0f));
+
+	// Feet
+	LeftFootHitbox = CreateHitbox(TEXT("LeftFootHitbox"), TEXT("foot_l"), FVector(6.0f, 12.0f, 6.0f));
+	RightFootHitbox = CreateHitbox(TEXT("RightFootHitbox"), TEXT("foot_r"), FVector(6.0f, 12.0f, 6.0f));
+
+    // Helper for creating hurtboxes attached to skeletal bones
+	auto CreateHurtbox = [this](const FName ComponentName, const FName BoneName, const FVector& BoxExtent)
+	{
+		UBoxComponent* Hurtbox = CreateDefaultSubobject<UBoxComponent>(ComponentName);
+
+		Hurtbox->SetupAttachment(GetMesh(), BoneName);
+		Hurtbox->SetBoxExtent(BoxExtent);
+		Hurtbox->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+		Hurtbox->SetCollisionObjectType(ECC_WorldDynamic);
+		Hurtbox->SetCollisionResponseToAllChannels(ECR_Ignore);
+		Hurtbox->SetCollisionResponseToChannel(ECC_WorldDynamic, ECR_Overlap);
+		Hurtbox->SetGenerateOverlapEvents(true);
+
+		return Hurtbox;
+	};
+
+	// Head
+	HeadHurtbox = CreateHurtbox(TEXT("HeadHurtbox"), TEXT("head"), FVector(12.0f, 12.0f, 12.0f));
+
+	// Chest
+	ChestHurtbox = CreateHurtbox(TEXT("ChestHurtbox"), TEXT("spine_03"), FVector(20.0f, 15.0f, 20.0f));
+
+	// Abdomen
+	AbdomenHurtbox = CreateHurtbox(TEXT("AbdomenHurtbox"), TEXT("spine_01"), FVector(18.0f, 15.0f, 15.0f));
+
+	// Upper arms
+	LeftUpperArmHurtbox = CreateHurtbox(TEXT("LeftUpperArmHurtbox"), TEXT("upperarm_l"), FVector(16.0f, 8.0f, 8.0f));
+	RightUpperArmHurtbox = CreateHurtbox(TEXT("RightUpperArmHurtbox"), TEXT("upperarm_r"), FVector(16.0f, 8.0f, 8.0f));
+
+	// Forearms
+	LeftForearmHurtbox = CreateHurtbox(TEXT("LeftForearmHurtbox"), TEXT("lowerarm_l"), FVector(14.0f, 7.0f, 7.0f));
+	RightForearmHurtbox = CreateHurtbox(TEXT("RightForearmHurtbox"), TEXT("lowerarm_r"), FVector(14.0f, 7.0f, 7.0f));
+
+	// Hands
+	LeftHandHurtbox = CreateHurtbox(TEXT("LeftHandHurtbox"), TEXT("hand_l"), FVector(7.0f, 6.0f, 8.0f));
+	RightHandHurtbox = CreateHurtbox(TEXT("RightHandHurtbox"), TEXT("hand_r"), FVector(7.0f, 6.0f, 8.0f));
+
+	// Thighs
+	LeftThighHurtbox = CreateHurtbox(TEXT("LeftThighHurtbox"), TEXT("thigh_l"), FVector(20.0f, 11.0f, 11.0f));
+	RightThighHurtbox = CreateHurtbox(TEXT("RightThighHurtbox"), TEXT("thigh_r"), FVector(20.0f, 11.0f, 11.0f));
+
+	// Lower legs
+	LeftCalfHurtbox = CreateHurtbox(TEXT("LeftCalfHurtbox"), TEXT("calf_l"), FVector(18.0f, 8.0f, 8.0f));
+	RightCalfHurtbox = CreateHurtbox(TEXT("RightCalfHurtbox"), TEXT("calf_r"), FVector(18.0f, 8.0f, 8.0f));
+
+	// Feet
+	LeftFootHurtbox = CreateHurtbox(TEXT("LeftFootHurtbox"), TEXT("foot_l"), FVector(6.0f, 12.0f, 6.0f));
+	RightFootHurtbox = CreateHurtbox(TEXT("RightFootHurtbox"), TEXT("foot_r"), FVector(6.0f, 12.0f, 6.0f));
 }
 
 void AFighter::BeginPlay()
 {
     Super::BeginPlay();
 
-    // Bind attack hitbox overlap event
-	AttackHitbox->OnComponentBeginOverlap.AddDynamic(
-		this,
-		&AFighter::OnAttackHitboxOverlap);
+    // Initialize attack hitboxes.
+	Hitboxes = {
+		LeftHandHitbox,
+		RightHandHitbox,
+		LeftFootHitbox,
+		RightFootHitbox
+    };
 
-    CurrentHealth = MaxHealth;
+    // Initialize hurtboxes
+	Hurtboxes = {
+		HeadHurtbox,
+		ChestHurtbox,
+		AbdomenHurtbox,
+		LeftUpperArmHurtbox,
+		RightUpperArmHurtbox,
+		LeftForearmHurtbox,
+		RightForearmHurtbox,
+		LeftHandHurtbox,
+		RightHandHurtbox,
+		LeftThighHurtbox,
+		RightThighHurtbox,
+		LeftCalfHurtbox,
+		RightCalfHurtbox,
+		LeftFootHurtbox,
+		RightFootHurtbox
+    };
+
+    // Bind overlap events for all attack hitboxes
+	for (UBoxComponent* Hitbox : Hitboxes)
+	{
+		if (Hitbox)
+		{
+			Hitbox->OnComponentBeginOverlap.AddDynamic(this, &AFighter::OnAttackHitboxOverlap);
+		}
+	}
 
     FaceOpponent();
 
@@ -110,6 +206,21 @@ void AFighter::Tick(float DeltaTime)
     Super::Tick(DeltaTime);
 
     FaceOpponent();
+
+	// Update the current attack.
+	if (bIsAttacking)
+	{
+		AttackElapsedTime += DeltaTime;
+
+		// End the attack when its duration is reached.
+		if (AttackElapsedTime >= AttackDuration)
+		{
+			AttackElapsedTime = 0.0f;
+			bIsAttacking = false;
+
+			DisableAttackHitbox();
+		}
+	}
 
     const float CurrentTime = GetWorld()->GetTimeSeconds();
 
@@ -331,43 +442,43 @@ void AFighter::SetupPlayerInputComponent(
             );
         }
 
-        if (LeftPunchAction)
+        if (LightPunchAction)
         {
             EnhancedInput->BindAction(
-                LeftPunchAction,
+				LightPunchAction,
                 ETriggerEvent::Started,
                 this,
-                &AFighter::LeftPunch
+                &AFighter::LightPunch
             );
         }
 
-        if (RightPunchAction)
+        if (HeavyPunchAction)
         {
             EnhancedInput->BindAction(
-                RightPunchAction,
+				HeavyPunchAction,
                 ETriggerEvent::Started,
                 this,
-                &AFighter::RightPunch
+                &AFighter::HeavyPunch
             );
         }
 
-        if (LeftKickAction)
+        if (LightKickAction)
         {
             EnhancedInput->BindAction(
-                LeftKickAction,
+				LightKickAction,
                 ETriggerEvent::Started,
                 this,
-                &AFighter::LeftKick
+                &AFighter::LightKick
             );
         }
 
-        if (RightKickAction)
+        if (HeavyKickAction)
         {
             EnhancedInput->BindAction(
-                RightKickAction,
+				HeavyKickAction,
                 ETriggerEvent::Started,
                 this,
-                &AFighter::RightKick
+                &AFighter::HeavyKick
             );
         }
     }
@@ -620,102 +731,113 @@ void AFighter::CancelSidestep()
 }
 
 // Attacks
-void AFighter::LeftPunch()
+void AFighter::LightPunch()
 {
-	if (bIsAttacking)
+	if (bIsAttacking || !LightPunchAnimation)
 	{
 		return;
 	}
 
 	bIsAttacking = true;
-
-	EnableAttackHitbox();
-
-    GetWorldTimerManager().SetTimer(
-		AttackHitboxTimerHandle,
-		this,
-		&AFighter::DisableAttackHitbox,
-		0.2f,
-		false);
-
-    UE_LOG(LogTemp, Log, TEXT("Left Punch"));
-}
-
-void AFighter::RightPunch()
-{
-	if (bIsAttacking)
-	{
-		return;
-	}
-
-	bIsAttacking = true;
-
-	EnableAttackHitbox();
-
-	GetWorldTimerManager().SetTimer(
-		AttackHitboxTimerHandle,
-		this,
-		&AFighter::DisableAttackHitbox,
-		0.2f,
-		false);
-
-    UE_LOG(LogTemp, Log, TEXT("Right Punch"));
-}
-
-void AFighter::LeftKick()
-{
-	if (bIsAttacking)
-	{
-		return;
-	}
-
-	bIsAttacking = true;
-
-	EnableAttackHitbox();
-
-	GetWorldTimerManager().SetTimer(
-		AttackHitboxTimerHandle,
-		this,
-		&AFighter::DisableAttackHitbox,
-		0.2f,
-		false);
-
-    UE_LOG(LogTemp, Log, TEXT("Left Kick"));
-}
-
-void AFighter::RightKick()
-{
-	if (bIsAttacking)
-	{
-		return;
-	}
-
-	bIsAttacking = true;
-
-	EnableAttackHitbox();
-
-	GetWorldTimerManager().SetTimer(
-		AttackHitboxTimerHandle,
-		this,
-		&AFighter::DisableAttackHitbox,
-		0.2f,
-		false);
-
-    UE_LOG(LogTemp, Log, TEXT("Right Kick"));
-}
-
-void AFighter::EnableAttackHitbox()
-{
 	bHasHitOpponent = false;
 
-	AttackHitbox->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+	AttackElapsedTime = 0.0f;
+	AttackDuration = LightPunchAnimation->GetPlayLength();
+
+	// Play the light punch animation.
+	PlayAnimMontage(LightPunchAnimation);
+
+	EnableAttackHitbox(LeftHandHitbox);
+	EnableAttackHitbox(RightHandHitbox);
+
+    UE_LOG(LogTemp, Log, TEXT("Light Punch"));
+}
+
+void AFighter::HeavyPunch()
+{
+	if (bIsAttacking || !HeavyPunchAnimation)
+	{
+		return;
+	}
+
+	bIsAttacking = true;
+	bHasHitOpponent = false;
+
+	AttackElapsedTime = 0.0f;
+	AttackDuration = HeavyPunchAnimation->GetPlayLength();
+
+	// Play the heavy punch animation.
+	PlayAnimMontage(HeavyPunchAnimation);
+
+	EnableAttackHitbox(LeftHandHitbox);
+	EnableAttackHitbox(RightHandHitbox);
+
+    UE_LOG(LogTemp, Log, TEXT("Heavy Punch"));
+}
+
+void AFighter::LightKick()
+{
+	if (bIsAttacking || !LightKickAnimation)
+	{
+		return;
+	}
+
+	bIsAttacking = true;
+	bHasHitOpponent = false;
+
+	AttackElapsedTime = 0.0f;
+	AttackDuration = LightKickAnimation->GetPlayLength();
+
+	// Play the light kick animation.
+	PlayAnimMontage(LightKickAnimation);
+
+	EnableAttackHitbox(LeftFootHitbox);
+	EnableAttackHitbox(RightFootHitbox);
+
+    UE_LOG(LogTemp, Log, TEXT("Light Kick"));
+}
+
+void AFighter::HeavyKick()
+{
+	if (bIsAttacking || !HeavyKickAnimation)
+	{
+		return;
+	}
+
+	bIsAttacking = true;
+	bHasHitOpponent = false;
+
+	AttackElapsedTime = 0.0f;
+	AttackDuration = HeavyKickAnimation->GetPlayLength();
+
+	// Play the heavy kick animation.
+	PlayAnimMontage(HeavyKickAnimation);
+
+	EnableAttackHitbox(LeftFootHitbox);
+	EnableAttackHitbox(RightFootHitbox);
+
+    UE_LOG(LogTemp, Log, TEXT("Heavy Kick"));
+}
+
+void AFighter::EnableAttackHitbox(UBoxComponent* Hitbox)
+{
+	if (!Hitbox)
+	{
+		return;
+	}
+
+	Hitbox->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
 }
 
 void AFighter::DisableAttackHitbox()
 {
-	bIsAttacking = false;
-
-	AttackHitbox->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	for (UBoxComponent* Hitbox : Hitboxes)
+	{
+		if (Hitbox)
+		{
+			Hitbox->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		}
+	}
 }
 
 void AFighter::OnAttackHitboxOverlap(
@@ -734,6 +856,28 @@ void AFighter::OnAttackHitboxOverlap(
 	AFighter* HitFighter = Cast<AFighter>(OtherActor);
 
 	if (!HitFighter)
+	{
+		return;
+	}
+
+    // Only register hits against the opponent's hurtboxes.
+	if (!OtherComp)
+	{
+		return;
+	}
+
+	bool bHitHurtbox = false;
+
+	for (UBoxComponent* Hurtbox : HitFighter->Hurtboxes)
+	{
+		if (Hurtbox == OtherComp)
+		{
+			bHitHurtbox = true;
+			break;
+		}
+	}
+
+	if (!bHitHurtbox)
 	{
 		return;
 	}
