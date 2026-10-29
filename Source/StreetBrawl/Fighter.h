@@ -8,6 +8,7 @@
 class UInputAction;
 class UInputMappingContext;
 class UBoxComponent;
+class UAnimMontage;
 struct FInputActionValue;
 
 UCLASS()
@@ -43,8 +44,83 @@ protected:
     virtual void BeginPlay() override;
 
     // Combat collision
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Fighter|Combat")
-	TObjectPtr<UBoxComponent> AttackHitbox;
+	// Attack hitboxes
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Fighter|Combat|Hitboxes")
+	TArray<TObjectPtr<UBoxComponent>> Hitboxes;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Fighter|Combat|Hitboxes")
+	TObjectPtr<UBoxComponent> LeftHandHitbox;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Fighter|Combat|Hitboxes")
+	TObjectPtr<UBoxComponent> RightHandHitbox;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Fighter|Combat|Hitboxes")
+	TObjectPtr<UBoxComponent> LeftFootHitbox;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Fighter|Combat|Hitboxes")
+	TObjectPtr<UBoxComponent> RightFootHitbox;
+
+    // Body hurtboxes
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Fighter|Combat|Hurtboxes")
+	TArray<TObjectPtr<UBoxComponent>> Hurtboxes;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Fighter|Combat|Hurtboxes")
+	TObjectPtr<UBoxComponent> HeadHurtbox;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Fighter|Combat|Hurtboxes")
+	TObjectPtr<UBoxComponent> ChestHurtbox;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Fighter|Combat|Hurtboxes")
+	TObjectPtr<UBoxComponent> AbdomenHurtbox;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Fighter|Combat|Hurtboxes")
+	TObjectPtr<UBoxComponent> LeftUpperArmHurtbox;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Fighter|Combat|Hurtboxes")
+	TObjectPtr<UBoxComponent> RightUpperArmHurtbox;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Fighter|Combat|Hurtboxes")
+	TObjectPtr<UBoxComponent> LeftForearmHurtbox;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Fighter|Combat|Hurtboxes")
+	TObjectPtr<UBoxComponent> RightForearmHurtbox;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Fighter|Combat|Hurtboxes")
+	TObjectPtr<UBoxComponent> LeftHandHurtbox;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Fighter|Combat|Hurtboxes")
+	TObjectPtr<UBoxComponent> RightHandHurtbox;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Fighter|Combat|Hurtboxes")
+	TObjectPtr<UBoxComponent> LeftThighHurtbox;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Fighter|Combat|Hurtboxes")
+	TObjectPtr<UBoxComponent> RightThighHurtbox;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Fighter|Combat|Hurtboxes")
+	TObjectPtr<UBoxComponent> LeftCalfHurtbox;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Fighter|Combat|Hurtboxes")
+	TObjectPtr<UBoxComponent> RightCalfHurtbox;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Fighter|Combat|Hurtboxes")
+	TObjectPtr<UBoxComponent> LeftFootHurtbox;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Fighter|Combat|Hurtboxes")
+	TObjectPtr<UBoxComponent> RightFootHurtbox;
+
+	// Combat animations
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Fighter|Animations")
+	TObjectPtr<UAnimMontage> LightPunchAnimation;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Fighter|Animations")
+	TObjectPtr<UAnimMontage> HeavyPunchAnimation;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Fighter|Animations")
+	TObjectPtr<UAnimMontage> LightKickAnimation;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Fighter|Animations")
+	TObjectPtr<UAnimMontage> HeavyKickAnimation;
 
     // Input settings
     UPROPERTY(EditDefaultsOnly, Category = "Fighter|Input")
@@ -63,16 +139,16 @@ protected:
     TObjectPtr<UInputAction> DownPressAction;
 
     UPROPERTY(EditDefaultsOnly, Category = "Fighter|Input")
-    TObjectPtr<UInputAction> LeftPunchAction;
+    TObjectPtr<UInputAction> LightPunchAction;
 
     UPROPERTY(EditDefaultsOnly, Category = "Fighter|Input")
-    TObjectPtr<UInputAction> RightPunchAction;
+    TObjectPtr<UInputAction> HeavyPunchAction;
 
     UPROPERTY(EditDefaultsOnly, Category = "Fighter|Input")
-    TObjectPtr<UInputAction> LeftKickAction;
+    TObjectPtr<UInputAction> LightKickAction;
 
     UPROPERTY(EditDefaultsOnly, Category = "Fighter|Input")
-    TObjectPtr<UInputAction> RightKickAction;
+    TObjectPtr<UInputAction> HeavyKickAction;
 
     // Movement settings
     UPROPERTY(EditDefaultsOnly, Category = "Fighter|Movement",
@@ -122,13 +198,15 @@ private:
     float LastSidestepTime = -1000.0f;
 
     FTimerHandle SidestepTimerHandle;
-	FTimerHandle AttackHitboxTimerHandle;
 
     bool bHorizontalInputHeld = false;
     bool bSidestepAllowedForPress = false;
 
 	bool bHasHitOpponent = false;
 	bool bIsAttacking = false;
+
+	float AttackElapsedTime = 0.0f;
+	float AttackDuration = 0.0f;
 
     // Movement helpers
     FVector GetHorizontalOpponentOffset() const;
@@ -152,13 +230,13 @@ private:
     void FinishSidestep();
 
     // Attacks
-    void LeftPunch();
-    void RightPunch();
-    void LeftKick();
-    void RightKick();
+    void LightPunch();
+    void HeavyPunch();
+    void LightKick();
+    void HeavyKick();
 
     // Combat collision
-	void EnableAttackHitbox();
+	void EnableAttackHitbox(UBoxComponent* Hitbox);
 	void DisableAttackHitbox();
 
 	UFUNCTION()
