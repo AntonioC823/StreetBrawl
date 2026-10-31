@@ -9,13 +9,14 @@ class UInputAction;
 class UInputMappingContext;
 class UBoxComponent;
 class UAnimMontage;
+class UEnhancedInputComponent;
 struct FInputActionValue;
 
 // Struct to handle assigning controls to individual players
-USTRUCT(BlueprintType);
+USTRUCT(BlueprintType)
 struct FFighterInputActions
 {
-	GENERATED_BODY();
+	GENERATED_BODY()
 
     UPROPERTY(EditDefaultsOnly, Category = "Fighter|Input")
 	TObjectPtr<UInputAction> MoveAction;
@@ -154,33 +155,21 @@ protected:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Fighter|Animations")
 	TObjectPtr<UAnimMontage> HeavyKickAnimation;
 
-    // Input settings
+    // Input settings - routes actions to struct
     UPROPERTY(EditDefaultsOnly, Category = "Fighter|Input")
-    TObjectPtr<UInputMappingContext> MappingContext;
+    FFighterInputActions InputActions;
 
     UPROPERTY(EditDefaultsOnly, Category = "Fighter|Input")
-    TObjectPtr<UInputAction> MoveAction;
+	FFighterInputActions Player2KeyboardActions;
 
     UPROPERTY(EditDefaultsOnly, Category = "Fighter|Input")
-    TObjectPtr<UInputAction> JumpAction;
+	TObjectPtr<UInputMappingContext> Player1KeyboardMappingContext;
 
-    UPROPERTY(EditDefaultsOnly, Category = "Fighter|Input")
-    TObjectPtr<UInputAction> UpPressAction;
+	UPROPERTY(EditDefaultsOnly, Category = "Fighter|Input")
+	TObjectPtr<UInputMappingContext> Player2KeyboardMappingContext;
 
-    UPROPERTY(EditDefaultsOnly, Category = "Fighter|Input")
-    TObjectPtr<UInputAction> DownPressAction;
-
-    UPROPERTY(EditDefaultsOnly, Category = "Fighter|Input")
-    TObjectPtr<UInputAction> LightPunchAction;
-
-    UPROPERTY(EditDefaultsOnly, Category = "Fighter|Input")
-    TObjectPtr<UInputAction> HeavyPunchAction;
-
-    UPROPERTY(EditDefaultsOnly, Category = "Fighter|Input")
-    TObjectPtr<UInputAction> LightKickAction;
-
-    UPROPERTY(EditDefaultsOnly, Category = "Fighter|Input")
-    TObjectPtr<UInputAction> HeavyKickAction;
+	UPROPERTY(EditDefaultsOnly, Category = "Fighter|Input")
+	TObjectPtr<UInputMappingContext> GamepadMappingContext;
 
     // Movement settings
     UPROPERTY(EditDefaultsOnly, Category = "Fighter|Movement",
@@ -245,6 +234,9 @@ private:
     bool IsFacingOpponent() const;
 
     // Input handlers
+	void BindFighterActions(UEnhancedInputComponent* EnhancedInput,
+		const FFighterInputActions& Actions,
+		AFighter* TargetFighter);
     void Move(const FInputActionValue& Value);
     void OnHorizontalPressed();
     void OnMoveReleased();
