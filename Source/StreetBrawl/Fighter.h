@@ -11,6 +11,38 @@ class UBoxComponent;
 class UAnimMontage;
 struct FInputActionValue;
 
+// Struct to handle assigning controls to individual players
+USTRUCT(BlueprintType);
+struct FFighterInputActions
+{
+	GENERATED_BODY();
+
+    UPROPERTY(EditDefaultsOnly, Category = "Fighter|Input")
+	TObjectPtr<UInputAction> MoveAction;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Fighter|Input")
+	TObjectPtr<UInputAction> JumpAction;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Fighter|Input")
+	TObjectPtr<UInputAction> UpPressAction;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Fighter|Input")
+	TObjectPtr<UInputAction> DownPressAction;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Fighter|Input")
+	TObjectPtr<UInputAction> LightPunchAction;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Fighter|Input")
+	TObjectPtr<UInputAction> HeavyPunchAction;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Fighter|Input")
+	TObjectPtr<UInputAction> LightKickAction;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Fighter|Input")
+	TObjectPtr<UInputAction> HeavyKickAction;
+};
+
+
 UCLASS()
 class STREETBRAWL_API AFighter : public ACharacter
 {
