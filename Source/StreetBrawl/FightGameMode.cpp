@@ -2,4 +2,75 @@
 
 
 #include "FightGameMode.h"
+#include "Fighter.h"
+#include "FightCam.h"
+#include "Kismet/GameplayStatics.h"
+#include "Engine/World.h"
+#include "Engine/GameViewportClient.h"
+#include "GameFramework/PlayerController.h"
 
+
+AFightGameMode::AFightGameMode()
+{
+	DefaultPawnClass = nullptr;
+}
+
+// Helper function to return first actor found with given actor tag
+AActor* AFightGameMode::FindActorWithTag(FName Tag) const
+{
+	TArray<AActor*> ArrayOfActors;
+	UGameplayStatics::GetAllActorsWithTag(this, Tag, ArrayOfActors);
+
+	if (ArrayOfActors.IsEmpty())
+	{
+		UE_LOG(LogTemp, Warning, TEXT("Actor %s is not found."), *Tag.ToString());
+		return nullptr;
+	}
+	else
+	{
+		return ArrayOfActors[0];
+	}
+
+}
+
+
+void AFightGameMode::BeginPlay()
+{
+	// Call the parent's BeginPlay
+	Super::BeginPlay();
+
+	// Turn off automatic split-screen
+	if (UGameViewportClient* Viewport = GetWorld()->GetGameViewport())
+	{
+		Viewport->SetForceDisableSplitscreen(true);
+	}
+
+	// Get Player 1 and Player 2 controls
+	APlayerController* Player1Controller = UGameplayStatics::GetPlayerController(this, 0);
+	APlayerController* Player2Controller = UGameplayStatics::GetPlayerController(this, 1);
+
+	if (!Player2Controller)
+	{
+		Player2Controller = UGameplayStatics::CreatePlayer(this, 1, true);
+	}
+
+	// Stop if something is missing
+	if (!Player1Controller || !Player2Controller || !Player1FighterClass || !Player2FighterClass || !FightCamClass)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("FightGameMode: Missing Player 1, Player 2, or FightCam class."));
+		return;
+	}
+
+	// Find spawn locations by tag
+	AActor* Player1Start = FindActorWithTag(Player1StartTag);
+	AActor* Player2Start = FindActorWithTag(Player2StartTag);
+	AActor* CameraStart = FindActorWithTag(CameraTag);
+
+	if (!Player1Start || !Player2Start || !CameraStart)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("Missing a spawn location"));
+		return;
+	}
+
+	// spawn/link/possess
+}
