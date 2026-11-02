@@ -118,7 +118,7 @@ void AFightGameMode::BeginPlay()
 	Player1Controller->SetViewTarget(FightCam);
 	Player2Controller->SetViewTarget(FightCam);
 
-	// Set input-only mode to hide the mouse
+	// Set game-only input mode to hide the mouse
 	Player1Controller->SetInputMode(FInputModeGameOnly());
 	Player1Controller->bShowMouseCursor = false;
 
