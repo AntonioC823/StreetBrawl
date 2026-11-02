@@ -521,7 +521,7 @@ void AFighter::Move(const FInputActionValue& Value)
     }
 
     APlayerController* PlayerController =
-        GetWorld()->GetFirstPlayerController();
+		Cast<APlayerController>(GetController());
 
     if (!PlayerController)
     {
