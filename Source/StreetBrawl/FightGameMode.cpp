@@ -72,5 +72,27 @@ void AFightGameMode::BeginPlay()
 		return;
 	}
 
-	// spawn/link/possess
+	// Spawn actors and set opponents
+	AFighter* Fighter1 = GetWorld()->SpawnActorDeferred<AFighter>(
+		Player1FighterClass, 
+		Player1Start->GetActorTransform());
+
+	AFighter* Fighter2 = GetWorld()->SpawnActorDeferred<AFighter>(
+		Player2FighterClass,
+		Player2Start->GetActorTransform());
+
+	if (!Fighter1 || !Fighter2)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("Unable to spawn Fighter."));
+		return;
+	}
+
+	Fighter1->Opponent = Fighter2;
+	Fighter2->Opponent = Fighter1;
+
+	Fighter1->FinishSpawning(Player1Start->GetActorTransform());
+	Fighter2->FinishSpawning(Player2Start->GetActorTransform());
+
+
+
 }
