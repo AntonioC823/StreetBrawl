@@ -93,6 +93,33 @@ void AFightGameMode::BeginPlay()
 	Fighter1->FinishSpawning(Player1Start->GetActorTransform());
 	Fighter2->FinishSpawning(Player2Start->GetActorTransform());
 
+	// Spawn le Camera... action!
 
+	AFightCam* FightCam = GetWorld()->SpawnActorDeferred<AFightCam>(
+		FightCamClass, 
+		CameraStart->GetActorTransform());
+
+	if (!FightCam)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("Cannot spawn camera."));
+		return;
+	}
+
+	FightCam->Player1 = Fighter1;
+	FightCam->Player2 = Fighter2;
+
+	FightCam->FinishSpawning(CameraStart->GetActorTransform());
+
+
+	//Possess fighters and set view targets for cam
+	Player1Controller->Possess(Fighter1);
+	Player2Controller->Possess(Fighter2);
+
+	Player1Controller->SetViewTarget(FightCam);
+	Player2Controller->SetViewTarget(FightCam);
+
+	// Set input-only mode to hide the mouse
+	Player1Controller->SetInputMode(FInputModeGameOnly());
+	Player1Controller->bShowMouseCursor = false;
 
 }
