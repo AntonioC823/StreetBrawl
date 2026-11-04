@@ -318,171 +318,197 @@ void AFighter::SetupPlayerInputComponent(
     UInputComponent* PlayerInputComponent)
 {
     Super::SetupPlayerInputComponent(PlayerInputComponent);
+	APlayerController* PlayerController = Cast<APlayerController>(GetController());
+	if (!PlayerController)
+	{
+		return;
+	}
+	
+	ULocalPlayer* LocalPlayer = PlayerController->GetLocalPlayer();
+	if (!LocalPlayer)
+	{
+		return;
+	}
 
-    if (APlayerController* PlayerController =
-        Cast<APlayerController>(GetController()))
-    {
-        if (ULocalPlayer* LocalPlayer = PlayerController->GetLocalPlayer())
-        {
-            if (auto* InputSubsystem =
+	auto* InputSubsystem =
                 ULocalPlayer::GetSubsystem<
-                UEnhancedInputLocalPlayerSubsystem>(LocalPlayer))
-            {
-                if (MappingContext)
-                {
-                    InputSubsystem->AddMappingContext(MappingContext, 0);
-                }
-            }
-        }
-    }
+                UEnhancedInputLocalPlayerSubsystem>(LocalPlayer);
+	
+	if (!InputSubsystem)
+	{
+		return;
+	}
+	
+	const bool bIsPlayer1 = LocalPlayer->GetLocalPlayerIndex() == 0;
+	InputSubsystem->ClearAllMappings();
+
+	if (GamepadMappingContext)
+	{
+		InputSubsystem->AddMappingContext(GamepadMappingContext, 0);
+	}
+
+	if (bIsPlayer1)
+	{
+		if (Player1KeyboardMappingContext)
+		{
+			InputSubsystem->AddMappingContext(Player1KeyboardMappingContext, 0);
+		}
+
+		if (Player2KeyboardMappingContext)
+		{
+			InputSubsystem->AddMappingContext(Player2KeyboardMappingContext, 0);
+		}
+	}
+
 
     if (UEnhancedInputComponent* EnhancedInput =
         Cast<UEnhancedInputComponent>(PlayerInputComponent))
     {
-        if (MoveAction)
-        {
-            EnhancedInput->BindAction(
-                MoveAction,
-                ETriggerEvent::Started,
-                this,
-                &AFighter::OnHorizontalPressed
-            );
-
-            EnhancedInput->BindAction(
-                MoveAction,
-                ETriggerEvent::Triggered,
-                this,
-                &AFighter::Move
-            );
-
-            EnhancedInput->BindAction(
-                MoveAction,
-                ETriggerEvent::Completed,
-                this,
-                &AFighter::OnMoveReleased
-            );
-
-            EnhancedInput->BindAction(
-                MoveAction,
-                ETriggerEvent::Canceled,
-                this,
-                &AFighter::OnMoveReleased
-            );
-        }
-
-        if (JumpAction)
-        {
-            EnhancedInput->BindAction(
-                JumpAction,
-                ETriggerEvent::Started,
-                this,
-                &AFighter::StartJump
-            );
-
-            EnhancedInput->BindAction(
-                JumpAction,
-                ETriggerEvent::Completed,
-                this,
-                &AFighter::EndJump
-            );
-
-            EnhancedInput->BindAction(
-                JumpAction,
-                ETriggerEvent::Canceled,
-                this,
-                &AFighter::EndJump
-            );
-        }
-
-        if (UpPressAction)
-        {
-            EnhancedInput->BindAction(
-                UpPressAction,
-                ETriggerEvent::Started,
-                this,
-                &AFighter::OnUpPressed
-            );
-
-            EnhancedInput->BindAction(
-                UpPressAction,
-                ETriggerEvent::Completed,
-                this,
-                &AFighter::OnUpReleased
-            );
-
-            EnhancedInput->BindAction(
-                UpPressAction,
-                ETriggerEvent::Canceled,
-                this,
-                &AFighter::OnUpReleased
-            );
-        }
-
-        if (DownPressAction)
-        {
-            EnhancedInput->BindAction(
-                DownPressAction,
-                ETriggerEvent::Started,
-                this,
-                &AFighter::OnDownPressed
-            );
-
-            EnhancedInput->BindAction(
-                DownPressAction,
-                ETriggerEvent::Completed,
-                this,
-                &AFighter::OnDownReleased
-            );
-
-            EnhancedInput->BindAction(
-                DownPressAction,
-                ETriggerEvent::Canceled,
-                this,
-                &AFighter::OnDownReleased
-            );
-        }
-
-        if (LightPunchAction)
-        {
-            EnhancedInput->BindAction(
-				LightPunchAction,
-                ETriggerEvent::Started,
-                this,
-                &AFighter::LightPunch
-            );
-        }
-
-        if (HeavyPunchAction)
-        {
-            EnhancedInput->BindAction(
-				HeavyPunchAction,
-                ETriggerEvent::Started,
-                this,
-                &AFighter::HeavyPunch
-            );
-        }
-
-        if (LightKickAction)
-        {
-            EnhancedInput->BindAction(
-				LightKickAction,
-                ETriggerEvent::Started,
-                this,
-                &AFighter::LightKick
-            );
-        }
-
-        if (HeavyKickAction)
-        {
-            EnhancedInput->BindAction(
-				HeavyKickAction,
-                ETriggerEvent::Started,
-                this,
-                &AFighter::HeavyKick
-            );
-        }
+		BindFighterActions(EnhancedInput, InputActions, this);
+		if (bIsPlayer1)
+		{
+			BindFighterActions(EnhancedInput, Player2KeyboardActions, Opponent);
+		}
     }
 }
+
+// Player action bindings for 2 players
+void AFighter::BindFighterActions(UEnhancedInputComponent* EnhancedInput,
+    const FFighterInputActions& Actions,
+    AFighter* TargetFighter)
+{
+	if (!EnhancedInput || !TargetFighter)
+    {
+		return;
+    }
+    
+    if (Actions.MoveAction)
+	{
+		EnhancedInput->BindAction(
+			Actions.MoveAction,
+			ETriggerEvent::Started,
+			TargetFighter,
+			&AFighter::OnHorizontalPressed);
+
+		EnhancedInput->BindAction(
+			Actions.MoveAction,
+			ETriggerEvent::Triggered,
+			TargetFighter,
+			&AFighter::Move);
+
+		EnhancedInput->BindAction(
+			Actions.MoveAction,
+			ETriggerEvent::Completed,
+			TargetFighter,
+			&AFighter::OnMoveReleased);
+
+		EnhancedInput->BindAction(
+			Actions.MoveAction,
+			ETriggerEvent::Canceled,
+			TargetFighter,
+			&AFighter::OnMoveReleased);
+	}
+
+	if (Actions.JumpAction)
+	{
+		EnhancedInput->BindAction(
+			Actions.JumpAction,
+			ETriggerEvent::Started,
+			TargetFighter,
+			&AFighter::StartJump);
+
+		EnhancedInput->BindAction(
+			Actions.JumpAction,
+			ETriggerEvent::Completed,
+			TargetFighter,
+			&AFighter::EndJump);
+
+		EnhancedInput->BindAction(
+			Actions.JumpAction,
+			ETriggerEvent::Canceled,
+			TargetFighter,
+			&AFighter::EndJump);
+	}
+
+	if (Actions.UpPressAction)
+	{
+		EnhancedInput->BindAction(
+			Actions.UpPressAction,
+			ETriggerEvent::Started,
+			TargetFighter,
+			&AFighter::OnUpPressed);
+
+		EnhancedInput->BindAction(
+			Actions.UpPressAction,
+			ETriggerEvent::Completed,
+			TargetFighter,
+			&AFighter::OnUpReleased);
+
+		EnhancedInput->BindAction(
+			Actions.UpPressAction,
+			ETriggerEvent::Canceled,
+			TargetFighter,
+			&AFighter::OnUpReleased);
+	}
+
+	if (Actions.DownPressAction)
+	{
+		EnhancedInput->BindAction(
+			Actions.DownPressAction,
+			ETriggerEvent::Started,
+			TargetFighter,
+			&AFighter::OnDownPressed);
+
+		EnhancedInput->BindAction(
+			Actions.DownPressAction,
+			ETriggerEvent::Completed,
+			TargetFighter,
+			&AFighter::OnDownReleased);
+
+		EnhancedInput->BindAction(
+			Actions.DownPressAction,
+			ETriggerEvent::Canceled,
+			TargetFighter,
+			&AFighter::OnDownReleased);
+	}
+
+	if (Actions.LightPunchAction)
+	{
+		EnhancedInput->BindAction(
+			Actions.LightPunchAction,
+			ETriggerEvent::Started,
+			TargetFighter,
+			&AFighter::LightPunch);
+	}
+
+	if (Actions.HeavyPunchAction)
+	{
+		EnhancedInput->BindAction(
+			Actions.HeavyPunchAction,
+			ETriggerEvent::Started,
+			TargetFighter,
+			&AFighter::HeavyPunch);
+	}
+
+	if (Actions.LightKickAction)
+	{
+		EnhancedInput->BindAction(
+			Actions.LightKickAction,
+			ETriggerEvent::Started,
+			TargetFighter,
+			&AFighter::LightKick);
+	}
+
+	if (Actions.HeavyKickAction)
+	{
+		EnhancedInput->BindAction(
+			Actions.HeavyKickAction,
+			ETriggerEvent::Started,
+			TargetFighter,
+			&AFighter::HeavyKick);
+	}
+}
+
 
 // Horizontal movement
 void AFighter::Move(const FInputActionValue& Value)
@@ -495,7 +521,7 @@ void AFighter::Move(const FInputActionValue& Value)
     }
 
     APlayerController* PlayerController =
-        GetWorld()->GetFirstPlayerController();
+		Cast<APlayerController>(GetController());
 
     if (!PlayerController)
     {
