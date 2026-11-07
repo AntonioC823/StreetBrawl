@@ -73,6 +73,24 @@ public:
     void FaceOpponent();
     void CancelSidestep();
 
+	void ResetMovementState();
+
+	// Game Logic: Damage
+	void ReceiveDamage(float DamageAmount);
+	void ResetHealth();
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Fighter|Combat|Damage")
+	float LightPunchDamage = 5.0f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Fighter|Combat|Damage")
+	float HeavyPunchDamage = 10.0f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Fighter|Combat|Damage")
+	float LightKickDamage = 8.0f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Fighter|Combat|Damage")
+	float HeavyKickDamage = 15.0f;
+
 protected:
     virtual void BeginPlay() override;
 
@@ -210,18 +228,30 @@ private:
         Crouching
     };
 
-    EFighterMovementState CurrentMovementState = EFighterMovementState::Idle;
+	EFighterMovementState CurrentMovementState = EFighterMovementState::Idle;
 
-    EVerticalDirection ActiveVerticalDirection = EVerticalDirection::Up;
-    EVerticalDirection LastSidestepDirection = EVerticalDirection::Up;
+	EVerticalDirection ActiveVerticalDirection = EVerticalDirection::Up;
+	EVerticalDirection LastSidestepDirection = EVerticalDirection::Up;
 
-    float VerticalPressTime = 0.0f;
-    float LastSidestepTime = -1000.0f;
+	float VerticalPressTime = 0.0f;
+	float LastSidestepTime = -1000.0f;
 
-    FTimerHandle SidestepTimerHandle;
+	FTimerHandle SidestepTimerHandle;
 
-    bool bHorizontalInputHeld = false;
-    bool bSidestepAllowedForPress = false;
+	bool bHorizontalInputHeld = false;
+	bool bSidestepAllowedForPress = false;
+
+	// Damage type
+	enum class EAttackType : uint8
+	{
+		None,
+		LightPunch,
+		HeavyPunch,
+		LightKick,
+		HeavyKick
+	};
+
+	EAttackType CurrentAttack = EAttackType::None;
 
 	bool bHasHitOpponent = false;
 	bool bIsAttacking = false;

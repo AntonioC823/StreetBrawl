@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/GameModeBase.h"
+#include "TimerManager.h"
 #include "FightGameMode.generated.h"
 
 
@@ -19,9 +20,52 @@ class STREETBRAWL_API AFightGameMode : public AGameModeBase
 public:
 	AFightGameMode();
 
+	virtual void Tick(float DeltaTime) override;
+
+	// Fighters
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Game Logic|Fighters")
+	TObjectPtr<AFighter> Player1 = nullptr;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Game Logic|Fighters")
+	TObjectPtr<AFighter> Player2 = nullptr;
+
+	void RegisterFighters(AFighter* Fighter1, AFighter* Fighter2);
+	void SeparateFighters(float DeltaTime);
+
+	// Round settings
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Game Logic|Rounds")
+	int32 RoundDuration = 99;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Game Logic|Rounds")
+	int32 CurrentRound = 1;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Game Logic|Rounds")
+	int32 RemainingTime = 99;
+
+	// Round wins
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Game Logic|Rounds")
+	int32 Player1Wins = 0;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Game Logic|Rounds")
+	int32 Player2Wins = 0;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Game Logic|Rounds")
+	int32 WinsRequired = 2;
+
+	// Round management
+	void StartRound();
+	void EndRound();
+	void UpdateRoundTimer();
+	bool IsRoundActive() const;
+
+	// Match management
+	void EndMatch();
+	void OnFighterKnockedOut();
+
 protected:
 	virtual void BeginPlay() override;
 
+	// Fighter spawning
 	UPROPERTY(EditDefaultsOnly, Category = "Fight|Spawning")
 	TSubclassOf<AFighter> Player1FighterClass;
 
@@ -33,13 +77,24 @@ protected:
 
 	UPROPERTY(EditDefaultsOnly, Category = "Fight|Spawning")
 	FName Player1StartTag = TEXT("P1");
+
 	UPROPERTY(EditDefaultsOnly, Category = "Fight|Spawning")
 	FName Player2StartTag = TEXT("P2");
+
 	UPROPERTY(EditDefaultsOnly, Category = "Fight|Spawning")
 	FName CameraTag = TEXT("Cam");
 
+	// Round state
+	FTimerHandle RoundTimerHandle;
+	bool bRoundActive = false;
+	bool bRoundEndPending = false;
+	FTimerHandle NextRoundTimerHandle;
+
+	// Fighter separation
+	float InitialFighterDistance = 0.0f;
+	bool bFightersSeparating = false;
+	float FighterSeparationSpeed = 0.0f;
+
 private:
 	AActor* FindActorWithTag(FName Tag) const;
-
-
 };

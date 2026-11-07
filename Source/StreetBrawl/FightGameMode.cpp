@@ -4,6 +4,7 @@
 #include "FightGameMode.h"
 #include "Fighter.h"
 #include "FightCam.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "Kismet/GameplayStatics.h"
 #include "Engine/World.h"
 #include "Engine/GameViewportClient.h"
@@ -13,6 +14,19 @@
 AFightGameMode::AFightGameMode()
 {
 	DefaultPawnClass = nullptr;
+
+	PrimaryActorTick.bCanEverTick = true;
+	PrimaryActorTick.bStartWithTickEnabled = true;
+}
+
+void AFightGameMode::Tick(float DeltaTime)
+{
+	Super::Tick(DeltaTime);
+
+	if (bFightersSeparating)
+	{
+		SeparateFighters(DeltaTime);
+	}
 }
 
 // Helper function to return first actor found with given actor tag
@@ -122,4 +136,247 @@ void AFightGameMode::BeginPlay()
 	Player1Controller->SetInputMode(FInputModeGameOnly());
 	Player1Controller->bShowMouseCursor = false;
 
+	// Register both fighters and start the match
+	RegisterFighters(Fighter1, Fighter2);
+}
+
+void AFightGameMode::RegisterFighters(AFighter* Fighter1, AFighter* Fighter2)
+{
+	if (!IsValid(Fighter1) || !IsValid(Fighter2) || Fighter1 == Fighter2)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("Failed to register fighters!"));
+		return;
+	}
+
+	Player1 = Fighter1;
+	Player2 = Fighter2;
+
+	// Reset match state
+	GetWorldTimerManager().ClearTimer(RoundTimerHandle);
+	GetWorldTimerManager().ClearTimer(NextRoundTimerHandle);
+
+	bRoundActive = false;
+	bRoundEndPending = false;
+	bFightersSeparating = false;
+	FighterSeparationSpeed = 0.0f;
+
+	CurrentRound = 1;
+	Player1Wins = 0;
+	Player2Wins = 0;
+	RemainingTime = RoundDuration;
+
+	InitialFighterDistance = FVector::Dist2D(Player1->GetActorLocation(), Player2->GetActorLocation());
+
+	UE_LOG(LogTemp, Log, TEXT("Initial fighter distance: %.2f"), InitialFighterDistance);
+
+	UE_LOG(LogTemp, Log, TEXT("Fighters registered: %s vs %s"), *Player1->GetName(), *Player2->GetName());
+
+	StartRound();
+}
+
+void AFightGameMode::SeparateFighters(float DeltaTime)
+{
+	if (!IsValid(Player1) || !IsValid(Player2))
+	{
+		return;
+	}
+
+	if (bRoundActive)
+	{
+		bFightersSeparating = false;
+		return;
+	}
+
+	// Get both fighters' current positions
+	const FVector Player1Location = Player1->GetActorLocation();
+	const FVector Player2Location = Player2->GetActorLocation();
+
+	// Calculate their current distance apart
+	const float CurrentDistance = FVector::Dist2D(Player1Location, Player2Location);
+
+	// Check whether they are already far enough apart
+	if (CurrentDistance >= InitialFighterDistance - 1.0f)
+	{
+		bFightersSeparating = false;
+		return;
+	}
+
+	FVector SeparationDirection = Player2Location - Player1Location;
+	SeparationDirection.Z = 0.0f;
+
+	if (!SeparationDirection.Normalize())
+	{
+		// Use Player 1's facing direction if both fighters overlap.
+		SeparationDirection = Player1->GetActorForwardVector();
+		SeparationDirection.Z = 0.0f;
+
+		if (!SeparationDirection.Normalize())
+		{
+			SeparationDirection = FVector::ForwardVector;
+		}
+	}
+
+	// Calculate movement for this frame.
+	const float RemainingDistance = InitialFighterDistance - CurrentDistance;
+
+	const float MovementAmount = FMath::Min(FighterSeparationSpeed * DeltaTime, RemainingDistance / 2.0f);
+
+	// Move both fighters away from each other.
+	Player1->AddActorWorldOffset(-SeparationDirection * MovementAmount, true);
+	Player2->AddActorWorldOffset(SeparationDirection * MovementAmount, true);
+}
+
+void AFightGameMode::StartRound()
+{
+	bFightersSeparating = false;
+
+	if (!IsValid(Player1) || !IsValid(Player2))
+	{
+		UE_LOG(LogTemp, Warning, TEXT("Cannot start round: Fighters not registered!"));
+		return;
+	}
+
+	// Reset both fighters' health
+	Player1->ResetHealth();
+	Player2->ResetHealth();
+
+	// Reset the round timer
+	RemainingTime = RoundDuration;
+	bRoundEndPending = false;
+	bRoundActive = true;
+
+	GetWorldTimerManager().SetTimer(RoundTimerHandle, this, &AFightGameMode::UpdateRoundTimer, 1.0f, true);
+
+	UE_LOG(LogTemp, Log, TEXT("Round %d started! Time: %d"), CurrentRound, RemainingTime);
+}
+
+void AFightGameMode::EndRound()
+{
+	if (!bRoundActive)
+	{
+		return;
+	}
+
+	bRoundActive = false;
+
+	if (!IsValid(Player1) || !IsValid(Player2))
+	{
+		return;
+	}
+
+	// Stop the round timer
+	GetWorldTimerManager().ClearTimer(RoundTimerHandle);
+
+	Player1->ResetMovementState();
+	Player2->ResetMovementState();
+
+	const float Health1 = Player1->CurrentHealth;
+	const float Health2 = Player2->CurrentHealth;
+
+	if (Health1 > Health2)
+	{
+		Player1Wins++;
+
+		UE_LOG(LogTemp, Log, TEXT("Player 1 wins Round %d!"), CurrentRound);
+	}
+	else if (Health2 > Health1)
+	{
+		Player2Wins++;
+
+		UE_LOG(LogTemp, Log, TEXT("Player 2 wins Round %d!"), CurrentRound);
+	}
+	else
+	{
+		// Draw: both players receive a round win
+		Player1Wins++;
+		Player2Wins++;
+
+		UE_LOG(LogTemp, Log, TEXT("Round %d is a draw!"), CurrentRound);
+	}
+
+	UE_LOG(LogTemp, Log, TEXT("Score: Player 1: %d | Player 2: %d"), Player1Wins, Player2Wins);
+
+	if (Player1Wins >= WinsRequired || Player2Wins >= WinsRequired)
+	{
+		EndMatch();
+		return;
+	}
+
+	const float CurrentDistance = FVector::Dist2D(Player1->GetActorLocation(), Player2->GetActorLocation());
+
+	const float RemainingDistance = FMath::Max(0.0f, InitialFighterDistance - CurrentDistance);
+
+	// Each fighter moves half the required distance over 3 seconds.
+	FighterSeparationSpeed = (RemainingDistance / 2.0f) / 3.0f;
+
+	bFightersSeparating = RemainingDistance > 0.0f;
+
+	CurrentRound++;
+
+	// Add 3 second delay between rounds
+	GetWorldTimerManager().SetTimer(NextRoundTimerHandle, this, &AFightGameMode::StartRound, 3.0f, false);
+}
+
+void AFightGameMode::UpdateRoundTimer()
+{
+	if (RemainingTime > 0)
+	{
+		RemainingTime--;
+
+		UE_LOG(LogTemp, Log, TEXT("Time Remaining: %d"), RemainingTime);
+	}
+
+	if (RemainingTime <= 0)
+	{
+		GetWorldTimerManager().ClearTimer(RoundTimerHandle);
+
+		UE_LOG(LogTemp, Log, TEXT("Time's up!"));
+
+		EndRound();
+	}
+}
+
+bool AFightGameMode::IsRoundActive() const
+{
+	return bRoundActive;
+}
+
+void AFightGameMode::EndMatch()
+{
+	GetWorldTimerManager().ClearTimer(RoundTimerHandle);
+
+	if (Player1Wins >= WinsRequired && Player2Wins >= WinsRequired)
+	{
+		UE_LOG(LogTemp, Log, TEXT("Match ended in a draw!"));
+	}
+	else if (Player1Wins >= WinsRequired)
+	{
+		UE_LOG(LogTemp, Log, TEXT("Player 1 wins the match!"));
+	}
+	else if (Player2Wins >= WinsRequired)
+	{
+		UE_LOG(LogTemp, Log, TEXT("Player 2 wins the match!"));
+	}
+
+	UE_LOG(LogTemp, Log, TEXT("Final Score: Player 1: %d | Player 2: %d"), Player1Wins, Player2Wins);
+}
+
+void AFightGameMode::OnFighterKnockedOut()
+{
+	if (!bRoundActive || bRoundEndPending)
+	{
+		return;
+	}
+
+	if (!IsValid(Player1) || !IsValid(Player2))
+	{
+		return;
+	}
+
+	// Prevent scheduling the round end multiple times
+	bRoundEndPending = true;
+
+	// Defer the round result until the next game tick.
+	// Allows the detection of a double knockout
+	GetWorldTimerManager().SetTimerForNextTick(this, &AFightGameMode::EndRound);
 }
