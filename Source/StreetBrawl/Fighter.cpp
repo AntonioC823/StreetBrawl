@@ -11,6 +11,8 @@
 #include "Components/BoxComponent.h"
 #include "Animation/AnimMontage.h"
 
+#include "FightGameMode.h"
+
 AFighter::AFighter()
 {
     PrimaryActorTick.bCanEverTick = true;
@@ -30,9 +32,7 @@ AFighter::AFighter()
     GetCharacterMovement()->SetPlaneConstraintEnabled(false);
 
     // Helper for creating attack hitboxes attached to skeletal bones
-	auto CreateHitbox = [this](const FName ComponentName,
-							const FName BoneName,
-							const FVector& BoxExtent)
+	auto CreateHitbox = [this](const FName ComponentName, const FName BoneName, const FVector& BoxExtent)
 	{
 		UBoxComponent* Hitbox =
 			CreateDefaultSubobject<UBoxComponent>(ComponentName);
@@ -207,6 +207,13 @@ void AFighter::Tick(float DeltaTime)
 
     FaceOpponent();
 
+	AFightGameMode* GameMode = Cast<AFightGameMode>(GetWorld()->GetAuthGameMode());
+
+	if (GameMode && !GameMode->IsRoundActive())
+	{
+		return;
+	}
+
 	// Update the current attack.
 	if (bIsAttacking)
 	{
@@ -217,6 +224,7 @@ void AFighter::Tick(float DeltaTime)
 		{
 			AttackElapsedTime = 0.0f;
 			bIsAttacking = false;
+			CurrentAttack = EAttackType::None;
 
 			DisableAttackHitbox();
 		}
@@ -513,6 +521,13 @@ void AFighter::BindFighterActions(UEnhancedInputComponent* EnhancedInput,
 // Horizontal movement
 void AFighter::Move(const FInputActionValue& Value)
 {
+	AFightGameMode* GameMode = Cast<AFightGameMode>(GetWorld()->GetAuthGameMode());
+
+	if (GameMode && !GameMode->IsRoundActive())
+	{
+		return;
+	}
+
     const FVector2D InputDirection = Value.Get<FVector2D>();
 
     if (FMath::IsNearlyZero(InputDirection.X))
@@ -546,6 +561,13 @@ void AFighter::Move(const FInputActionValue& Value)
 
 void AFighter::OnHorizontalPressed()
 {
+	AFightGameMode* GameMode = Cast<AFightGameMode>(GetWorld()->GetAuthGameMode());
+
+	if (GameMode && !GameMode->IsRoundActive())
+	{
+		return;
+	}
+
     bHorizontalInputHeld = true;
 
     if (CurrentMovementState == EFighterMovementState::PendingTapOrHold)
@@ -574,6 +596,13 @@ void AFighter::OnMoveReleased()
 // Jump input
 void AFighter::StartJump()
 {
+	AFightGameMode* GameMode = Cast<AFightGameMode>(GetWorld()->GetAuthGameMode());
+
+	if (GameMode && !GameMode->IsRoundActive())
+	{
+		return;
+	}
+
     if (CurrentMovementState == EFighterMovementState::Sidestepping ||
         CurrentMovementState == EFighterMovementState::Sidewalking)
     {
@@ -611,6 +640,13 @@ void AFighter::OnDownReleased()
 
 void AFighter::HandleVerticalPressed(EVerticalDirection InputDirection)
 {
+	AFightGameMode* GameMode = Cast<AFightGameMode>(GetWorld()->GetAuthGameMode());
+
+	if (GameMode && !GameMode->IsRoundActive())
+	{
+		return;
+	}
+
     if (!GetCharacterMovement()->IsMovingOnGround())
     {
         return;
@@ -678,12 +714,14 @@ void AFighter::HandleVerticalReleased(EVerticalDirection InputDirection)
     case EFighterMovementState::PendingTapOrHold:
     {
         const float HeldTime = CurrentTime - VerticalPressTime;
+		AFightGameMode* GameMode = Cast<AFightGameMode>(GetWorld()->GetAuthGameMode());
 
         if (HeldTime < HoldThreshold &&
             bSidestepAllowedForPress &&
             !bHorizontalInputHeld &&
             IsFacingOpponent() &&
-            GetCharacterMovement()->IsMovingOnGround())
+            GetCharacterMovement()->IsMovingOnGround() &&
+			(!GameMode || GameMode->IsRoundActive()))
         {
             StartSidestep(CurrentTime);
         }
@@ -719,6 +757,13 @@ void AFighter::HandleVerticalReleased(EVerticalDirection InputDirection)
 // Sidestep timing
 void AFighter::StartSidestep(float CurrentTime)
 {
+	AFightGameMode* GameMode = Cast<AFightGameMode>(GetWorld()->GetAuthGameMode());
+
+	if (GameMode && !GameMode->IsRoundActive())
+	{
+		return;
+	}
+
     CurrentMovementState = EFighterMovementState::Sidestepping;
 
     LastSidestepTime = CurrentTime;
@@ -759,6 +804,13 @@ void AFighter::CancelSidestep()
 // Attacks
 void AFighter::LightPunch()
 {
+	AFightGameMode* GameMode = Cast<AFightGameMode>(GetWorld()->GetAuthGameMode());
+
+	if (GameMode && !GameMode->IsRoundActive())
+	{
+		return;
+	}
+
 	if (bIsAttacking || !LightPunchAnimation)
 	{
 		return;
@@ -766,6 +818,8 @@ void AFighter::LightPunch()
 
 	bIsAttacking = true;
 	bHasHitOpponent = false;
+
+	CurrentAttack = EAttackType::LightPunch;
 
 	AttackElapsedTime = 0.0f;
 	AttackDuration = LightPunchAnimation->GetPlayLength();
@@ -781,6 +835,13 @@ void AFighter::LightPunch()
 
 void AFighter::HeavyPunch()
 {
+	AFightGameMode* GameMode = Cast<AFightGameMode>(GetWorld()->GetAuthGameMode());
+
+	if (GameMode && !GameMode->IsRoundActive())
+	{
+		return;
+	}
+
 	if (bIsAttacking || !HeavyPunchAnimation)
 	{
 		return;
@@ -788,6 +849,8 @@ void AFighter::HeavyPunch()
 
 	bIsAttacking = true;
 	bHasHitOpponent = false;
+
+	CurrentAttack = EAttackType::HeavyPunch;
 
 	AttackElapsedTime = 0.0f;
 	AttackDuration = HeavyPunchAnimation->GetPlayLength();
@@ -803,6 +866,13 @@ void AFighter::HeavyPunch()
 
 void AFighter::LightKick()
 {
+	AFightGameMode* GameMode = Cast<AFightGameMode>(GetWorld()->GetAuthGameMode());
+
+	if (GameMode && !GameMode->IsRoundActive())
+	{
+		return;
+	}
+
 	if (bIsAttacking || !LightKickAnimation)
 	{
 		return;
@@ -810,6 +880,8 @@ void AFighter::LightKick()
 
 	bIsAttacking = true;
 	bHasHitOpponent = false;
+
+	CurrentAttack = EAttackType::LightKick;
 
 	AttackElapsedTime = 0.0f;
 	AttackDuration = LightKickAnimation->GetPlayLength();
@@ -825,6 +897,13 @@ void AFighter::LightKick()
 
 void AFighter::HeavyKick()
 {
+	AFightGameMode* GameMode = Cast<AFightGameMode>(GetWorld()->GetAuthGameMode());
+
+	if (GameMode && !GameMode->IsRoundActive())
+	{
+		return;
+	}
+
 	if (bIsAttacking || !HeavyKickAnimation)
 	{
 		return;
@@ -832,6 +911,8 @@ void AFighter::HeavyKick()
 
 	bIsAttacking = true;
 	bHasHitOpponent = false;
+
+	CurrentAttack = EAttackType::HeavyKick;
 
 	AttackElapsedTime = 0.0f;
 	AttackDuration = HeavyKickAnimation->GetPlayLength();
@@ -908,7 +989,106 @@ void AFighter::OnAttackHitboxOverlap(
 		return;
 	}
 
-    bHasHitOpponent = true;
+	float DamageAmount = 0.0f;
+
+	switch (CurrentAttack)
+	{
+	case EAttackType::LightPunch:
+		DamageAmount = LightPunchDamage;
+		break;
+	case EAttackType::HeavyPunch:
+		DamageAmount = HeavyPunchDamage;
+		break;
+	case EAttackType::LightKick:
+		DamageAmount = LightKickDamage;
+		break;
+	case EAttackType::HeavyKick:
+		DamageAmount = HeavyKickDamage;
+		break;
+	default:
+		return;
+	}
+	
+	bHasHitOpponent = true;
+
+	HitFighter->ReceiveDamage(DamageAmount);
 
 	UE_LOG(LogTemp, Log, TEXT("Attack hit another fighter!"));
+}
+
+void AFighter::ResetMovementState()
+{
+	// Clear held horizontal input
+	bHorizontalInputHeld = false;
+
+	// Cancel any active sidestep or sidewalk
+	CancelSidestep();
+
+	// Clear sidestep timing and input state
+	GetWorldTimerManager().ClearTimer(SidestepTimerHandle);
+
+	LastSidestepTime = -1000.0f;
+	bSidestepAllowedForPress = false;
+
+	// Return to the idle movement state
+	CurrentMovementState = EFighterMovementState::Idle;
+
+	// Clear any remaining jump input
+	StopJumping();
+
+	// Return the fighter to a standing position
+	UnCrouch();
+
+	// Stop any remaining movement
+	GetCharacterMovement()->StopMovementImmediately();
+
+	if (UAnimInstance* AnimInstance = GetMesh()->GetAnimInstance())
+	{
+		AnimInstance->Montage_Stop(0.2f);
+	}
+
+	// Reset attack state
+	bIsAttacking = false;
+	bHasHitOpponent = false;
+	CurrentAttack = EAttackType::None;
+
+	AttackElapsedTime = 0.0f;
+	AttackDuration = 0.0f;
+
+	// Disable any active attack hitboxes
+	DisableAttackHitbox();
+}
+
+void AFighter::ReceiveDamage(float DamageAmount)
+{
+	AFightGameMode* GameMode = Cast<AFightGameMode>(GetWorld()->GetAuthGameMode());
+
+	if (GameMode && !GameMode->IsRoundActive())
+	{
+		return;
+	}
+
+	if (DamageAmount <= 0.0f || CurrentHealth <= 0.0f)
+	{
+		return;
+	}
+
+	CurrentHealth = FMath::Clamp(CurrentHealth - DamageAmount, 0.0f, MaxHealth);
+
+	UE_LOG(LogTemp, Log, TEXT("%s took %.1f damage. Health: %.1f / %.1f"), *GetName(), DamageAmount, CurrentHealth, MaxHealth);
+
+	if (CurrentHealth <= 0.0f)
+	{
+		if (GameMode)
+		{
+			GameMode->OnFighterKnockedOut();
+		}
+	}
+}
+
+void AFighter::ResetHealth()
+{
+	CurrentHealth = MaxHealth;
+
+	UE_LOG(LogTemp, Log, TEXT("%s health reset to %.1f / %.1f"), *GetName(), CurrentHealth, MaxHealth);
 }
