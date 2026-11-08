@@ -262,6 +262,7 @@ private:
     // Movement helpers
     FVector GetHorizontalOpponentOffset() const;
     bool IsFacingOpponent() const;
+	void StopMovement();
 
     // Input handlers
 	void BindFighterActions(UEnhancedInputComponent* EnhancedInput,
