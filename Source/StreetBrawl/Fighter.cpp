@@ -277,6 +277,10 @@ void AFighter::Tick(float DeltaTime)
 
     const FVector DirectionToOpponent = OpponentOffset.GetSafeNormal();
 
+	/*
+	* The below code isn't needed anymore since we auto face the opponent on every tick.
+	* Might be useful in the future though if we implement the back turned state.
+	* 
     const FRotator TargetRotation(
         0.0f,
         DirectionToOpponent.Rotation().Yaw,
@@ -290,17 +294,46 @@ void AFighter::Tick(float DeltaTime)
         12.0f
     ));
 
-    const float OrbitDirectionSign =
-        ActiveVerticalDirection == EVerticalDirection::Up ? 1.0f : -1.0f;
+	*/
 
-    // A cross product gives a direction around the opponent.
-    const FVector OrbitDirection =
-        FVector::CrossProduct(
-            DirectionToOpponent,
-            FVector::UpVector
-        ) * OrbitDirectionSign;
+	// Get the camera's direction.
+	APlayerController* CameraController =
+		GetWorld()->GetFirstPlayerController();
 
-    FVector MoveDirection = OrbitDirection;
+	if (!CameraController)
+	{
+		CancelSidestep();
+		return;
+	}
+
+	FVector CameraLocation;
+	FRotator CameraRotation;
+
+	CameraController->GetPlayerViewPoint(CameraLocation, CameraRotation);
+
+	// Ignore camera pitch so the direction stays horizontal.
+	const FVector DirectionToBackground =
+		FRotator(0.0f, CameraRotation.Yaw, 0.0f).Vector();
+
+	// The cross product gives a direction perpendicular to the opponent,
+	// allowing the fighter to move around them instead of toward them.
+	FVector OrbitDirection =
+		FVector::CrossProduct(DirectionToOpponent, FVector::UpVector);
+
+	// The dot product checks whether the orbit direction points toward
+	// the background. A negative result means it points toward the foreground.
+	if (FVector::DotProduct(OrbitDirection, DirectionToBackground) < 0.0f)
+	{
+		OrbitDirection *= -1.0f;
+	}
+
+	// Down should always go to foreground.
+	if (ActiveVerticalDirection == EVerticalDirection::Down)
+	{
+		OrbitDirection *= -1.0f;
+	}
+
+	FVector MoveDirection = OrbitDirection;
 
     if (CurrentMovementState == EFighterMovementState::Sidewalking)
     {
@@ -308,14 +341,12 @@ void AFighter::Tick(float DeltaTime)
 
         // Move inward less when close to the opponent.
         const float ApproachFactor = FMath::Clamp(
-            (OpponentDistance - MinSidewalkDistance) / 75.0f,
-            0.0f,
-            1.0f
+            (OpponentDistance - MinSidewalkDistance) / 75.0f, 0.0f, 1.0f
         );
-        MoveDirection +=
-            DirectionToOpponent *
-            SidewalkInwardStrength *
-            ApproachFactor;
+
+		// Add movement toward the opponent, scaled by the inward strength
+		// and how far apart the fighters are.
+        MoveDirection += DirectionToOpponent * SidewalkInwardStrength * ApproachFactor;
     }
 
     AddMovementInput(MoveDirection.GetSafeNormal(), 1.0f);
