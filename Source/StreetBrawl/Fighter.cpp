@@ -22,7 +22,7 @@ AFighter::AFighter()
     GetCharacterMovement()->bOrientRotationToMovement = false;
     GetCharacterMovement()->bUseControllerDesiredRotation = false;
     GetCharacterMovement()->MaxWalkSpeed = 450.0f;
-	GetCharacterMovement()->MaxWalkSpeedCrouched = 225.0f;
+	GetCharacterMovement()->MaxWalkSpeedCrouched = 0.0f;
     GetCharacterMovement()->JumpZVelocity = 750.0f;
     GetCharacterMovement()->GravityScale = 1.5f;
     GetCharacterMovement()->AirControl = 0.5f;
@@ -259,6 +259,8 @@ void AFighter::Tick(float DeltaTime)
         {
             CurrentMovementState = EFighterMovementState::Crouching;
             Crouch();
+
+			GetCharacterMovement()->StopMovementImmediately();
         }
     }
 
