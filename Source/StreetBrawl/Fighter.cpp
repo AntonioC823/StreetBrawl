@@ -22,6 +22,7 @@ AFighter::AFighter()
     GetCharacterMovement()->bOrientRotationToMovement = false;
     GetCharacterMovement()->bUseControllerDesiredRotation = false;
     GetCharacterMovement()->MaxWalkSpeed = 450.0f;
+	GetCharacterMovement()->MaxWalkSpeedCrouched = 0.0f;
     GetCharacterMovement()->JumpZVelocity = 750.0f;
     GetCharacterMovement()->GravityScale = 1.5f;
     GetCharacterMovement()->AirControl = 0.5f;
@@ -188,6 +189,13 @@ bool AFighter::IsFacingOpponent() const
 
 void AFighter::FaceOpponent()
 {
+
+	// Don't turn while attacking or airborne.
+	if (bIsAttacking || !GetCharacterMovement()->IsMovingOnGround())
+	{
+		return;
+	}
+
 	const FVector OpponentOffset = GetHorizontalOpponentOffset();
 
 	if (OpponentOffset.SizeSquared() < 100.0f)
@@ -228,6 +236,10 @@ void AFighter::Tick(float DeltaTime)
 
 			DisableAttackHitbox();
 		}
+		else
+		{
+			return;
+		}
 	}
 
     const float CurrentTime = GetWorld()->GetTimeSeconds();
@@ -247,6 +259,8 @@ void AFighter::Tick(float DeltaTime)
         {
             CurrentMovementState = EFighterMovementState::Crouching;
             Crouch();
+
+			GetCharacterMovement()->StopMovementImmediately();
         }
     }
 
@@ -350,6 +364,34 @@ void AFighter::Tick(float DeltaTime)
     }
 
     AddMovementInput(MoveDirection.GetSafeNormal(), 1.0f);
+}
+
+// Stop existing movement when on the ground
+void AFighter::StopMovement()
+{
+	CancelSidestep();
+
+	// Cancel an unfinished tap or hold input.
+	if (CurrentMovementState == EFighterMovementState::PendingTapOrHold)
+	{
+		CurrentMovementState = EFighterMovementState::Idle;
+		bSidestepAllowedForPress = false;
+	}
+	
+	// ============================================================================
+	// TODO: REMOVE THIS WHEN CROUCHING ATTACKS ARE IMPLEMENTED
+	// ============================================================================
+	if (CurrentMovementState == EFighterMovementState::Crouching)
+	{
+		UnCrouch();
+		CurrentMovementState = EFighterMovementState::Idle;
+	}
+
+	// Stop grounded movement only
+	if (GetCharacterMovement()->IsMovingOnGround())
+	{
+		GetCharacterMovement()->StopMovementImmediately();
+	}
 }
 
 // Input setup
@@ -559,6 +601,10 @@ void AFighter::Move(const FInputActionValue& Value)
 		return;
 	}
 
+	if (bIsAttacking)
+	{
+		return;
+	}
     const FVector2D InputDirection = Value.Get<FVector2D>();
 
     if (FMath::IsNearlyZero(InputDirection.X))
@@ -634,6 +680,11 @@ void AFighter::StartJump()
 		return;
 	}
 
+	if (bIsAttacking)
+	{
+		return;
+	}
+
     if (CurrentMovementState == EFighterMovementState::Sidestepping ||
         CurrentMovementState == EFighterMovementState::Sidewalking)
     {
@@ -674,6 +725,11 @@ void AFighter::HandleVerticalPressed(EVerticalDirection InputDirection)
 	AFightGameMode* GameMode = Cast<AFightGameMode>(GetWorld()->GetAuthGameMode());
 
 	if (GameMode && !GameMode->IsRoundActive())
+	{
+		return;
+	}
+
+	if (bIsAttacking)
 	{
 		return;
 	}
@@ -849,6 +905,7 @@ void AFighter::LightPunch()
 
 	bIsAttacking = true;
 	bHasHitOpponent = false;
+	StopMovement();
 
 	CurrentAttack = EAttackType::LightPunch;
 
@@ -880,6 +937,7 @@ void AFighter::HeavyPunch()
 
 	bIsAttacking = true;
 	bHasHitOpponent = false;
+	StopMovement();
 
 	CurrentAttack = EAttackType::HeavyPunch;
 
@@ -911,6 +969,7 @@ void AFighter::LightKick()
 
 	bIsAttacking = true;
 	bHasHitOpponent = false;
+	StopMovement();
 
 	CurrentAttack = EAttackType::LightKick;
 
@@ -942,6 +1001,7 @@ void AFighter::HeavyKick()
 
 	bIsAttacking = true;
 	bHasHitOpponent = false;
+	StopMovement();
 
 	CurrentAttack = EAttackType::HeavyKick;
 
