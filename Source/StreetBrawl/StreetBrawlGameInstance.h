@@ -5,6 +5,8 @@
 #include "StreetBrawlGameInstance.generated.h"
 
 class UUserWidget;
+class USoundClass;
+class USoundMix;
 
 UCLASS()
 class STREETBRAWL_API UStreetBrawlGameInstance : public UGameInstance
@@ -22,6 +24,17 @@ public:
 
 	UPROPERTY(EditDefaultsOnly, Category = "Loading Screen")
 	float MinimumLoadingScreenTime = 1.0f;
+
+	// Sound classes the options menu's Music/SFX sliders control. Leave empty until audio is added.
+	UPROPERTY(EditDefaultsOnly, Category = "Audio")
+	TObjectPtr<USoundClass> MusicSoundClass;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Audio")
+	TObjectPtr<USoundClass> SFXSoundClass;
+
+	// Sound mix used to apply the Music/SFX volumes.
+	UPROPERTY(EditDefaultsOnly, Category = "Audio")
+	TObjectPtr<USoundMix> VolumeSoundMix;
 
 private:	
 	void BeginLoadingScreen(const FString& MapName);

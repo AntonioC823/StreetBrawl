@@ -12,6 +12,7 @@
 #include "Animation/AnimMontage.h"
 
 #include "FightGameMode.h"
+#include "StreetBrawlSettings.h"
 
 AFighter::AFighter()
 {
@@ -423,21 +424,24 @@ void AFighter::SetupPlayerInputComponent(
 	const bool bIsPlayer1 = LocalPlayer->GetLocalPlayerIndex() == 0;
 	InputSubsystem->ClearAllMappings();
 
+	// Use copies of the mapping contexts with the player's rebinds from the options menu applied.
+	UStreetBrawlSettings* Settings = UStreetBrawlSettings::Get();
+
 	if (GamepadMappingContext)
 	{
-		InputSubsystem->AddMappingContext(GamepadMappingContext, 0);
+		InputSubsystem->AddMappingContext(Settings ? Settings->GetRemappedContext(GamepadMappingContext) : GamepadMappingContext.Get(), 0);
 	}
 
 	if (bIsPlayer1)
 	{
 		if (Player1KeyboardMappingContext)
 		{
-			InputSubsystem->AddMappingContext(Player1KeyboardMappingContext, 0);
+			InputSubsystem->AddMappingContext(Settings ? Settings->GetRemappedContext(Player1KeyboardMappingContext) : Player1KeyboardMappingContext.Get(), 0);
 		}
 
 		if (Player2KeyboardMappingContext)
 		{
-			InputSubsystem->AddMappingContext(Player2KeyboardMappingContext, 0);
+			InputSubsystem->AddMappingContext(Settings ? Settings->GetRemappedContext(Player2KeyboardMappingContext) : Player2KeyboardMappingContext.Get(), 0);
 		}
 	}
 

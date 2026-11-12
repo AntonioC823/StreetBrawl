@@ -1,6 +1,7 @@
 #include "StreetBrawlGameInstance.h"
 #include "MoviePlayer.h"  
 #include "Blueprint/UserWidget.h"
+#include "StreetBrawlSettings.h"
 
 void UStreetBrawlGameInstance::Init()
 {
@@ -8,6 +9,11 @@ void UStreetBrawlGameInstance::Init()
 
 	FCoreUObjectDelegates::PreLoadMap.AddUObject(this, &UStreetBrawlGameInstance::BeginLoadingScreen);
 	FCoreUObjectDelegates::PostLoadMapWithWorld.AddUObject(this, &UStreetBrawlGameInstance::EndLoadingScreen);
+
+	if (UStreetBrawlSettings* Settings = UStreetBrawlSettings::Get())
+	{
+		Settings->ApplyAudioSettings(nullptr);
+	}
 }
 
 void UStreetBrawlGameInstance::BeginLoadingScreen(const FString& MapName)
@@ -36,5 +42,10 @@ void UStreetBrawlGameInstance::BeginLoadingScreen(const FString& MapName)
 
 void UStreetBrawlGameInstance::EndLoadingScreen(UWorld* LoadedWorld)
 {
+	if (UStreetBrawlSettings* Settings = UStreetBrawlSettings::Get())
+	{
+		Settings->ApplyAudioSettings(LoadedWorld);
+	}
+
 	UE_LOG(LogTemp, Log, TEXT("Loading screen finished"));
 }
