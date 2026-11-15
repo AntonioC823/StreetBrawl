@@ -9,6 +9,8 @@
 #include "Engine/World.h"
 #include "Engine/GameViewportClient.h"
 #include "GameFramework/PlayerController.h"
+#include "StreetBrawlGameInstance.h"
+#include "MatchEndWidget.h"
 
 
 AFightGameMode::AFightGameMode()
@@ -52,6 +54,19 @@ void AFightGameMode::BeginPlay()
 {
 	// Call the parent's BeginPlay
 	Super::BeginPlay();
+
+	// Use the fighters chosen on character select
+	if (UStreetBrawlGameInstance* GI = GetGameInstance<UStreetBrawlGameInstance>())
+	{
+		if (GI->SelectedP1Fighter)
+		{
+			Player1FighterClass = GI->SelectedP1Fighter;
+		}
+		if (GI->SelectedP2Fighter)
+		{
+			Player2FighterClass = GI->SelectedP2Fighter;
+		}
+	}
 
 	// Turn off automatic split-screen
 	if (UGameViewportClient* Viewport = GetWorld()->GetGameViewport())
@@ -347,18 +362,24 @@ void AFightGameMode::EndMatch()
 
 	if (Player1Wins >= WinsRequired && Player2Wins >= WinsRequired)
 	{
+		MatchResult = EMatchResult::Draw;
 		UE_LOG(LogTemp, Log, TEXT("Match ended in a draw!"));
 	}
 	else if (Player1Wins >= WinsRequired)
 	{
+		MatchResult = EMatchResult::Player1;
 		UE_LOG(LogTemp, Log, TEXT("Player 1 wins the match!"));
 	}
 	else if (Player2Wins >= WinsRequired)
 	{
+		MatchResult = EMatchResult::Player2;
 		UE_LOG(LogTemp, Log, TEXT("Player 2 wins the match!"));
 	}
 
 	UE_LOG(LogTemp, Log, TEXT("Final Score: Player 1: %d | Player 2: %d"), Player1Wins, Player2Wins);
+
+	// slight pause before displaying the end-of-round screen
+	GetWorldTimerManager().SetTimer(MatchEndScreenTimerHandle, this, &AFightGameMode::ShowMatchEndScreen, MatchEndScreenDelay, false);
 }
 
 void AFightGameMode::OnFighterKnockedOut()
@@ -379,4 +400,48 @@ void AFightGameMode::OnFighterKnockedOut()
 	// Defer the round result until the next game tick.
 	// Allows the detection of a double knockout
 	GetWorldTimerManager().SetTimerForNextTick(this, &AFightGameMode::EndRound);
+}
+
+FText AFightGameMode::GetMatchResultText() const
+{
+	switch (MatchResult)
+	{
+	case EMatchResult::Player1: return FText::FromString(TEXT("Player 1 Wins!"));
+	case EMatchResult::Player2: return FText::FromString(TEXT("Player 2 Wins!"));
+	case EMatchResult::Draw: return FText::FromString(TEXT("Draw!"));
+	default: return FText::GetEmpty();
+	}
+}
+
+void AFightGameMode::ShowMatchEndScreen()
+{
+	APlayerController* Player1Controller = UGameplayStatics::GetPlayerController(this, 0);
+
+	if (!Player1Controller || !MatchEndWidgetClass)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("FightGameMode: Can't show match end screen (missing controller or MatchEndWidgetClass)."));
+		return;
+	}
+
+	// Owned by Player 1, so Player 1's keyboard/gamepad drives the menu
+	MatchEndWidget = CreateWidget<UMatchEndWidget>(Player1Controller, MatchEndWidgetClass);
+
+	if (MatchEndWidget)
+	{
+		MatchEndWidget->AddToViewport(10);
+	}
+}
+
+void AFightGameMode::RestartMatch()
+{
+	// The package name of the current map, e.g. "/Game/Stages/StageA".
+	// In the editor (PIE) it gets a "UEDPIE_0_" prefix, which RemovePIEPrefix strips.
+	const FString CurrentLevel = UWorld::RemovePIEPrefix(GetWorld()->GetPackage()->GetName());
+
+	UGameplayStatics::OpenLevel(this, FName(*CurrentLevel));
+}
+
+void AFightGameMode::ReturnToCharacterSelect()
+{
+	UGameplayStatics::OpenLevel(this, CharacterSelectLevel);
 }
