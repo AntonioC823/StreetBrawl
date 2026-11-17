@@ -25,11 +25,18 @@ protected:
 	UPROPERTY(meta = (BindWidget))
 	TObjectPtr<UTextBlock> VictorText;
 
+	// re-using the selectable 'word' buttons from the main menu
 	UPROPERTY(meta = (BindWidget))
-	TObjectPtr<UButton> RematchButton;
+	TObjectPtr<UUserWidget> RematchButton;
 
 	UPROPERTY(meta = (BindWidget))
-	TObjectPtr<UButton> CharacterSelectButton;
+	TObjectPtr<UUserWidget> CharacterSelectButton;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UButton> RematchInnerButton;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UButton> CharacterSelectInnerButton;
 
 private:
 	// UFUNCTION() is required so the button's OnClicked event can call these

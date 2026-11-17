@@ -406,8 +406,8 @@ FText AFightGameMode::GetMatchResultText() const
 {
 	switch (MatchResult)
 	{
-	case EMatchResult::Player1: return FText::FromString(TEXT("Player 1 Wins!"));
-	case EMatchResult::Player2: return FText::FromString(TEXT("Player 2 Wins!"));
+	case EMatchResult::Player1: return FText::FromString(TEXT("Player A Wins!"));
+	case EMatchResult::Player2: return FText::FromString(TEXT("Player B Wins!"));
 	case EMatchResult::Draw: return FText::FromString(TEXT("Draw!"));
 	default: return FText::GetEmpty();
 	}

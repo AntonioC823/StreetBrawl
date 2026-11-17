@@ -9,8 +9,17 @@ void UMatchEndWidget::NativeOnInitialized()
 {
 	Super::NativeOnInitialized();
 
-	RematchButton->OnClicked.AddDynamic(this, &UMatchEndWidget::HandleRematchClicked);
-	CharacterSelectButton->OnClicked.AddDynamic(this, &UMatchEndWidget::HandleCharacterSelectClicked);
+	RematchInnerButton = Cast<UButton>(RematchButton->GetWidgetFromName(TEXT("MenuBtn")));
+	CharacterSelectInnerButton = Cast<UButton>(CharacterSelectButton->GetWidgetFromName(TEXT("MenuBtn")));
+
+	if (!RematchInnerButton || !CharacterSelectInnerButton)
+	{
+		UE_LOG(LogTemp, Error, TEXT("MatchEndWidget: couldn't find 'MenuBtn' inside the menu buttons."));
+		return;
+	}
+
+	RematchInnerButton->OnClicked.AddDynamic(this, &UMatchEndWidget::HandleRematchClicked);
+	CharacterSelectInnerButton->OnClicked.AddDynamic(this, &UMatchEndWidget::HandleCharacterSelectClicked);
 }
 
 // Runs each time the widget is added to the screen
@@ -26,17 +35,21 @@ void UMatchEndWidget::NativeConstruct()
 
 	// Switch Player 1 from "game" input to "UI" input, and put focus on Rematch
 	// so the D-pad/arrow keys + A/Enter work without a mouse
-	if (APlayerController* PC = GetOwningPlayer())
+	APlayerController* PC = GetOwningPlayer();
+	if (PC && RematchInnerButton)
 	{
 		FInputModeUIOnly InputMode;
-		InputMode.SetWidgetToFocus(RematchButton->TakeWidget());
+		InputMode.SetWidgetToFocus(RematchInnerButton->TakeWidget());
 		InputMode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
 
 		PC->SetInputMode(InputMode);
 		PC->bShowMouseCursor = true;
 	}
 
-	RematchButton->SetKeyboardFocus();
+	if (RematchInnerButton)
+	{
+		RematchInnerButton->SetKeyboardFocus();
+	}
 }
 
 void UMatchEndWidget::HandleRematchClicked()
@@ -62,6 +75,6 @@ void UMatchEndWidget::HandleCharacterSelectClicked()
 // Prevents a double press from starting two level loads
 void UMatchEndWidget::DisableButtons()
 {
-	RematchButton->SetIsEnabled(false);
-	CharacterSelectButton->SetIsEnabled(false);
+	RematchInnerButton->SetIsEnabled(false);
+	CharacterSelectInnerButton->SetIsEnabled(false);
 }
