@@ -7,6 +7,7 @@
 class UUserWidget;
 class USoundClass;
 class USoundMix;
+class AFighter;
 
 UCLASS()
 class STREETBRAWL_API UStreetBrawlGameInstance : public UGameInstance
@@ -18,6 +19,13 @@ public:
 
 	UPROPERTY(BlueprintReadWrite, EditAnywhere)
 	FString SelectedStage;
+
+	UPROPERTY(BlueprintReadWrite, EditAnywhere, Category = "Fighters")
+	TSubclassOf<AFighter> SelectedP1Fighter;
+	
+	UPROPERTY(BlueprintReadWrite, EditAnywhere, Category = "Fighters")
+	TSubclassOf<AFighter> SelectedP2Fighter;
+
 
 	UPROPERTY(EditDefaultsOnly, Category = "Loading Screen")
 	TSubclassOf<UUserWidget> LoadingWidgetClass;
