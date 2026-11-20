@@ -11,6 +11,7 @@
 class AFighter;
 class AFightCam;
 class UMatchEndWidget;
+class UFightHUDWidget;
 
 UENUM(BlueprintType)
 enum class EMatchResult : uint8
@@ -117,6 +118,13 @@ protected:
 	bool bRoundActive = false;
 	bool bRoundEndPending = false;
 	FTimerHandle NextRoundTimerHandle;
+
+	// Fight HUD
+	UPROPERTY(EditDefaultsOnly, Category = "Game Logic|HUD")
+	TSubclassOf<UFightHUDWidget> FightHUDWidgetClass;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UFightHUDWidget> FightHUDWidget;
 
 	// End-of-match screen
 	UPROPERTY(EditDefaultsOnly, Category = "Game Logic|Match")

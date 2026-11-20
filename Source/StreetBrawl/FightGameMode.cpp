@@ -11,6 +11,8 @@
 #include "GameFramework/PlayerController.h"
 #include "StreetBrawlGameInstance.h"
 #include "MatchEndWidget.h"
+#include "FightHUDWidget.h"
+#include "Blueprint/UserWidget.h"
 
 
 AFightGameMode::AFightGameMode()
@@ -153,6 +155,17 @@ void AFightGameMode::BeginPlay()
 
 	// Register both fighters and start the match
 	RegisterFighters(Fighter1, Fighter2);
+
+	// Create and display the fight HUD
+	if (FightHUDWidgetClass)
+	{
+		FightHUDWidget = CreateWidget<UFightHUDWidget>(Player1Controller, FightHUDWidgetClass);
+
+		if (FightHUDWidget)
+		{
+			FightHUDWidget->AddToViewport();
+		}
+	}
 }
 
 void AFightGameMode::RegisterFighters(AFighter* Fighter1, AFighter* Fighter2)
