@@ -42,7 +42,7 @@ public:
 	TObjectPtr<AFighter> Player2 = nullptr;
 
 	void RegisterFighters(AFighter* Fighter1, AFighter* Fighter2);
-	void SeparateFighters(float DeltaTime);
+	void AdjustFighterPositions(float DeltaTime);
 
 	// Round settings
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Game Logic|Rounds")
@@ -146,7 +146,7 @@ protected:
 
 	// Fighter separation
 	float InitialFighterDistance = 0.0f;
-	bool bFightersSeparating = false;
+	bool bFightersAdjusting = false;
 	float FighterSeparationSpeed = 0.0f;
 
 private:
