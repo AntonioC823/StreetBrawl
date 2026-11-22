@@ -32,11 +32,17 @@ protected:
 	UPROPERTY(meta = (BindWidget))
 	TObjectPtr<UUserWidget> CharacterSelectButton;
 
+	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<UUserWidget> MainMenuButton;
+
 	UPROPERTY(Transient)
 	TObjectPtr<UButton> RematchInnerButton;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UButton> CharacterSelectInnerButton;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UButton> MainMenuInnerButton;
 
 private:
 	// UFUNCTION() is required so the button's OnClicked event can call these
@@ -45,6 +51,9 @@ private:
 
 	UFUNCTION()
 	void HandleCharacterSelectClicked();
+
+	UFUNCTION()
+	void HandleMainMenuClicked();
 
 	void DisableButtons();
 };
