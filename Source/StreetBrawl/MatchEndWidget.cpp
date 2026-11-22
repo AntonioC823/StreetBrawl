@@ -11,8 +11,9 @@ void UMatchEndWidget::NativeOnInitialized()
 
 	RematchInnerButton = Cast<UButton>(RematchButton->GetWidgetFromName(TEXT("MenuBtn")));
 	CharacterSelectInnerButton = Cast<UButton>(CharacterSelectButton->GetWidgetFromName(TEXT("MenuBtn")));
+	MainMenuInnerButton = Cast<UButton>(MainMenuButton->GetWidgetFromName(TEXT("MenuBtn")));
 
-	if (!RematchInnerButton || !CharacterSelectInnerButton)
+	if (!RematchInnerButton || !CharacterSelectInnerButton || !MainMenuInnerButton)
 	{
 		UE_LOG(LogTemp, Error, TEXT("MatchEndWidget: couldn't find 'MenuBtn' inside the menu buttons."));
 		return;
@@ -20,6 +21,7 @@ void UMatchEndWidget::NativeOnInitialized()
 
 	RematchInnerButton->OnClicked.AddDynamic(this, &UMatchEndWidget::HandleRematchClicked);
 	CharacterSelectInnerButton->OnClicked.AddDynamic(this, &UMatchEndWidget::HandleCharacterSelectClicked);
+	MainMenuInnerButton->OnClicked.AddDynamic(this, &UMatchEndWidget::HandleMainMenuClicked);
 }
 
 // Runs each time the widget is added to the screen
@@ -72,9 +74,20 @@ void UMatchEndWidget::HandleCharacterSelectClicked()
 	}
 }
 
+void UMatchEndWidget::HandleMainMenuClicked()
+{
+	DisableButtons();
+
+	if (AFightGameMode* GameMode = GetWorld()->GetAuthGameMode<AFightGameMode>())
+	{
+		GameMode->ReturnToMainMenu();
+	}
+}
+
 // Prevents a double press from starting two level loads
 void UMatchEndWidget::DisableButtons()
 {
 	RematchInnerButton->SetIsEnabled(false);
 	CharacterSelectInnerButton->SetIsEnabled(false);
+	MainMenuInnerButton->SetIsEnabled(false);
 }

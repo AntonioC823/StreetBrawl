@@ -88,6 +88,9 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Game Logic|Match")
 	void ReturnToCharacterSelect();
 
+	UFUNCTION(BlueprintCallable, Category = "Game Logic|Match")
+	void ReturnToMainMenu();
+
 
 
 
@@ -136,6 +139,10 @@ protected:
 
 	UPROPERTY(EditDefaultsOnly, Category = "Game Logic|Match")
 	FName CharacterSelectLevel = TEXT("/Game/UI/CharacterSelect");
+
+	// The title screen level, which also holds the main menu
+	UPROPERTY(EditDefaultsOnly, Category = "Game Logic|Match")
+	FName MainMenuLevel = TEXT("/Game/UI/TitleScreen");
 
 	UPROPERTY(Transient)
 	TObjectPtr<UMatchEndWidget> MatchEndWidget;

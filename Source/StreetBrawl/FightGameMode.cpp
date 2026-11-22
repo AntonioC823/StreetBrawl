@@ -471,3 +471,8 @@ void AFightGameMode::ReturnToCharacterSelect()
 {
 	UGameplayStatics::OpenLevel(this, CharacterSelectLevel);
 }
+
+void AFightGameMode::ReturnToMainMenu()
+{
+	UGameplayStatics::OpenLevel(this, MainMenuLevel);
+}
