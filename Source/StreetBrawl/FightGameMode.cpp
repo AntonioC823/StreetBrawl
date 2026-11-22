@@ -27,9 +27,9 @@ void AFightGameMode::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
 
-	if (bFightersSeparating)
+	if (bFightersAdjusting)
 	{
-		SeparateFighters(DeltaTime);
+		AdjustFighterPositions(DeltaTime);
 	}
 }
 
@@ -185,8 +185,7 @@ void AFightGameMode::RegisterFighters(AFighter* Fighter1, AFighter* Fighter2)
 
 	bRoundActive = false;
 	bRoundEndPending = false;
-	bFightersSeparating = false;
-	FighterSeparationSpeed = 0.0f;
+	bFightersAdjusting = false;
 
 	CurrentRound = 1;
 	Player1Wins = 0;
@@ -202,7 +201,7 @@ void AFightGameMode::RegisterFighters(AFighter* Fighter1, AFighter* Fighter2)
 	StartRound();
 }
 
-void AFightGameMode::SeparateFighters(float DeltaTime)
+void AFightGameMode::AdjustFighterPositions(float DeltaTime)
 {
 	if (!IsValid(Player1) || !IsValid(Player2))
 	{
@@ -211,7 +210,7 @@ void AFightGameMode::SeparateFighters(float DeltaTime)
 
 	if (bRoundActive)
 	{
-		bFightersSeparating = false;
+		bFightersAdjusting = false;
 		return;
 	}
 
@@ -222,47 +221,64 @@ void AFightGameMode::SeparateFighters(float DeltaTime)
 	// Calculate their current distance apart
 	const float CurrentDistance = FVector::Dist2D(Player1Location, Player2Location);
 
-	// Check whether they are already far enough apart
-	if (CurrentDistance >= InitialFighterDistance - 1.0f)
+	// Stop when the fighters reach their starting distance.
+	if (FMath::Abs(CurrentDistance - InitialFighterDistance) <= 1.0f)
 	{
-		bFightersSeparating = false;
+		bFightersAdjusting = false;
+
+		Player1->GetCharacterMovement()->StopMovementImmediately();
+		Player2->GetCharacterMovement()->StopMovementImmediately();
+
 		return;
 	}
 
-	FVector SeparationDirection = Player2Location - Player1Location;
-	SeparationDirection.Z = 0.0f;
+	FVector AdjustmentDirection = Player2Location - Player1Location;
+	AdjustmentDirection.Z = 0.0f;
 
-	if (!SeparationDirection.Normalize())
+	if (!AdjustmentDirection.Normalize())
 	{
 		// Use Player 1's facing direction if both fighters overlap.
-		SeparationDirection = Player1->GetActorForwardVector();
-		SeparationDirection.Z = 0.0f;
+		AdjustmentDirection = Player1->GetActorForwardVector();
+		AdjustmentDirection.Z = 0.0f;
 
-		if (!SeparationDirection.Normalize())
+		if (!AdjustmentDirection.Normalize())
 		{
-			SeparationDirection = FVector::ForwardVector;
+			AdjustmentDirection = FVector::ForwardVector;
 		}
 	}
 
-	// Calculate movement for this frame.
-	const float RemainingDistance = InitialFighterDistance - CurrentDistance;
+	// Move both fighters toward or away from each other.
+	// Set the fighters' walking speed while adjusting fighter position.
+	const float SeparationWalkSpeed = 200.0f;
 
-	const float MovementAmount = FMath::Min(FighterSeparationSpeed * DeltaTime, RemainingDistance / 2.0f);
+	Player1->GetCharacterMovement()->MaxWalkSpeed = SeparationWalkSpeed;
+	Player2->GetCharacterMovement()->MaxWalkSpeed = SeparationWalkSpeed;
 
-	// Move both fighters away from each other.
-	Player1->AddActorWorldOffset(-SeparationDirection * MovementAmount, true);
-	Player2->AddActorWorldOffset(SeparationDirection * MovementAmount, true);
+	// Determine whether fighters should approach or retreat.
+	const float DirectionMultiplier = CurrentDistance < InitialFighterDistance ? -1.0f : 1.0f;
+
+	Player1->AddMovementInput(AdjustmentDirection * DirectionMultiplier, 1.0f);
+
+	Player2->AddMovementInput(-AdjustmentDirection * DirectionMultiplier, 1.0f);
 }
 
 void AFightGameMode::StartRound()
 {
-	bFightersSeparating = false;
+	bFightersAdjusting = false;
 
 	if (!IsValid(Player1) || !IsValid(Player2))
 	{
 		UE_LOG(LogTemp, Warning, TEXT("Cannot start round: Fighters not registered!"));
 		return;
 	}
+
+	// Restore normal walking speed for both fighters.
+	Player1->GetCharacterMovement()->MaxWalkSpeed = 450.0f;
+	Player2->GetCharacterMovement()->MaxWalkSpeed = 450.0f;
+
+	// Stop any remaining movement from the round transition.
+	Player1->GetCharacterMovement()->StopMovementImmediately();
+	Player2->GetCharacterMovement()->StopMovementImmediately();
 
 	// Reset both fighters' health
 	Player1->ResetHealth();
@@ -332,17 +348,14 @@ void AFightGameMode::EndRound()
 
 	const float CurrentDistance = FVector::Dist2D(Player1->GetActorLocation(), Player2->GetActorLocation());
 
-	const float RemainingDistance = FMath::Max(0.0f, InitialFighterDistance - CurrentDistance);
+	const float RemainingDistance = FMath::Abs(InitialFighterDistance - CurrentDistance);
 
-	// Each fighter moves half the required distance over 3 seconds.
-	FighterSeparationSpeed = (RemainingDistance / 2.0f) / 3.0f;
-
-	bFightersSeparating = RemainingDistance > 0.0f;
+	bFightersAdjusting = RemainingDistance > 1.0f;
 
 	CurrentRound++;
 
-	// Add 3 second delay between rounds
-	GetWorldTimerManager().SetTimer(NextRoundTimerHandle, this, &AFightGameMode::StartRound, 3.0f, false);
+	// Add 5 second delay between rounds
+	GetWorldTimerManager().SetTimer(NextRoundTimerHandle, this, &AFightGameMode::StartRound, 5.0f, false);
 }
 
 void AFightGameMode::UpdateRoundTimer()
