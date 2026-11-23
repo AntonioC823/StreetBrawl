@@ -93,6 +93,7 @@ public:
 
 protected:
     virtual void BeginPlay() override;
+	virtual void Landed(const FHitResult& Hit) override;
 
     // Combat collision
 	// Attack hitboxes
@@ -210,6 +211,12 @@ protected:
         meta = (ClampMin = "0.0"))
     float MinSidewalkDistance = 125.0f;
 
+	UPROPERTY(EditDefaultsOnly, Category = "Fighter|Movement", meta = (ClampMin = "0.0"))
+	float HeadSlideOffSpeed = 400.0f;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Fighter|Movement", meta = (ClampMin = "0.0"))
+	float JumpHorizontalSpeed = 450.0f;
+
 private:
     // Input and movement state
     enum class EVerticalDirection : uint8
@@ -241,6 +248,12 @@ private:
 	bool bHorizontalInputHeld = false;
 	bool bSidestepAllowedForPress = false;
 
+	// Horizontal velocity chosen at takeoff, kept until landing.
+	FVector LockedAirVelocity = FVector::ZeroVector;
+	bool bAirVelocityLocked = false;
+	bool bBlockedByOpponent = true;
+	float HeadSlideSign = 0.0f;
+
 	// Damage type
 	enum class EAttackType : uint8
 	{
@@ -262,12 +275,17 @@ private:
     // Movement helpers
     FVector GetHorizontalOpponentOffset() const;
     bool IsFacingOpponent() const;
+	void SlideOffOpponentHead();
 	void StopMovement();
+
+	FVector GetCameraRight() const;
+	void CommitJump();
+	void LockJumpMomentum();
+	void SetBlockedByOpponent(bool bBlocked);
 
     // Input handlers
 	void BindFighterActions(UEnhancedInputComponent* EnhancedInput,
-		const FFighterInputActions& Actions,
-		AFighter* TargetFighter);
+		const FFighterInputActions& Actions, AFighter* TargetFighter);
     void Move(const FInputActionValue& Value);
     void OnHorizontalPressed();
     void OnMoveReleased();
