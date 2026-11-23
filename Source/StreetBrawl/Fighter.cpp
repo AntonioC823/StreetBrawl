@@ -3,6 +3,7 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Components/BoxComponent.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Components/CapsuleComponent.h"
 #include "Animation/AnimInstance.h"
 
 // AFighter is declared in Fighter.h, with its implementation split across several files:
@@ -25,12 +26,16 @@ AFighter::AFighter()
 	GetCharacterMovement()->MaxWalkSpeedCrouched = 0.0f;
     GetCharacterMovement()->JumpZVelocity = 750.0f;
     GetCharacterMovement()->GravityScale = 1.5f;
-    GetCharacterMovement()->AirControl = 0.5f;
+	GetCharacterMovement()->AirControl = 0.0f;
 
     GetCharacterMovement()->GetNavAgentPropertiesRef().bCanCrouch = true;
 
     // Allow movement into and out of the background.
     GetCharacterMovement()->SetPlaneConstraintEnabled(false);
+
+	// No standing on people's heads
+	GetCapsuleComponent()->SetWalkableSlopeOverride(FWalkableSlopeOverride(WalkableSlope_Unwalkable, 0.0f));
+	GetCapsuleComponent()->CanCharacterStepUpOn = ECB_No;
 
     // Helper for creating attack hitboxes attached to skeletal bones
 	auto CreateHitbox = [this](const FName ComponentName, const FName BoneName, const FVector& BoxExtent)
@@ -157,7 +162,6 @@ void AFighter::ResetMovementState()
 	// Clear held horizontal input
 	bHorizontalInputHeld = false;
 
-	// Cancel any active sidestep or sidewalk
 	CancelSidestep();
 
 	// Clear sidestep timing and input state
@@ -169,14 +173,13 @@ void AFighter::ResetMovementState()
 	// Return to the idle movement state
 	CurrentMovementState = EFighterMovementState::Idle;
 
-	// Clear any remaining jump input
 	StopJumping();
-
-	// Return the fighter to a standing position
 	UnCrouch();
-
-	// Stop any remaining movement
 	GetCharacterMovement()->StopMovementImmediately();
+	bAirVelocityLocked = false;
+	HeadSlideSign = 0.0f;
+	LockedAirVelocity = FVector::ZeroVector;
+	SetBlockedByOpponent(true);
 
 	if (UAnimInstance* AnimInstance = GetMesh()->GetAnimInstance())
 	{

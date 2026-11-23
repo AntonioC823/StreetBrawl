@@ -2,6 +2,7 @@
 
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
+#include "Components/CapsuleComponent.h"
 #include "Engine/World.h"
 #include "TimerManager.h"
 
@@ -28,21 +29,17 @@ FVector AFighter::GetHorizontalOpponentOffset() const
 
 bool AFighter::IsFacingOpponent() const
 {
-    const FVector DirectionToOpponent =
-        GetHorizontalOpponentOffset().GetSafeNormal();
+    const FVector DirectionToOpponent = GetHorizontalOpponentOffset().GetSafeNormal();
 
     if (DirectionToOpponent.IsNearlyZero())
     {
         return false;
     }
 
-    const FVector ForwardDirection =
-        GetActorForwardVector().GetSafeNormal2D();
+    const FVector ForwardDirection = GetActorForwardVector().GetSafeNormal2D();
 
     // Check whether the opponent is in front.
-    return FVector::DotProduct(
-        ForwardDirection,
-        DirectionToOpponent
+    return FVector::DotProduct(ForwardDirection, DirectionToOpponent
     ) > 0.2f;
 }
 
@@ -67,12 +64,187 @@ void AFighter::FaceOpponent()
 	SetActorRotation(FRotator(0.0f, TargetYaw, 0.0f));
 }
 
-// Movement
+void AFighter::SetBlockedByOpponent(bool bBlocked)
+{
+	if (bBlockedByOpponent == bBlocked || !IsValid(Opponent.Get()))
+	{
+		return;
+	}
+
+	GetCapsuleComponent()->IgnoreActorWhenMoving(Opponent.Get(), !bBlocked);
+	bBlockedByOpponent = bBlocked;
+}
+
+void AFighter::SlideOffOpponentHead()
+{
+	if (!IsValid(Opponent.Get()))
+	{
+		return;
+	}
+
+	const UCapsuleComponent* PlayerCapsule = GetCapsuleComponent();
+	const UCapsuleComponent* OpponentCapsule = Opponent->GetCapsuleComponent();
+
+	if (!PlayerCapsule || !OpponentCapsule)
+	{
+		return;
+	}
+
+	// How far above the top of the head still counts as touching it.
+	constexpr float HeadContactTolerance = 10.0f;
+
+	const float PlayerFeetZ = GetActorLocation().Z - PlayerCapsule->GetScaledCapsuleHalfHeight();
+
+	const float OpponentHeadZ =
+		Opponent->GetActorLocation().Z + OpponentCapsule->GetScaledCapsuleHalfHeight();
+
+	const float OpponentRadius = OpponentCapsule->GetScaledCapsuleRadius();
+
+	const FVector OpponentOffset = GetHorizontalOpponentOffset();
+
+	const float CombinedRadius =
+		PlayerCapsule->GetScaledCapsuleRadius() + OpponentRadius;
+
+	// Once we've cleared their capsule sideways, they block us again.
+	if (OpponentOffset.Size() >= CombinedRadius)
+	{
+		SetBlockedByOpponent(true);
+	}
+
+	// The head is a dome one radius tall. Only react once our feet are
+	// touching it, so jumping over the opponent (cross-ups) still works.
+	const bool bFeetAtHeadHeight =
+		PlayerFeetZ >= OpponentHeadZ - OpponentRadius &&
+		PlayerFeetZ <= OpponentHeadZ + HeadContactTolerance;
+
+	// Capsules standing side by side touch at exactly the combined radius,
+	// so being clearly closer than that means we are over the head.
+	const bool bOverHead =
+		bFeetAtHeadHeight && OpponentOffset.Size() < CombinedRadius * 0.95f;
+
+	if (!bOverHead)
+	{
+		return;
+	}
+
+	const FVector CameraRight = GetCameraRight();
+	const float JumpSide = FVector::DotProduct(LockedAirVelocity, CameraRight);
+
+	// Pick the side to slide off to once per fall, so it can't flip mid-slide.
+	if (HeadSlideSign == 0.0f)
+	{
+		const float SideOffset = FVector::DotProduct(-OpponentOffset, CameraRight);
+
+		if (!FMath::IsNearlyZero(JumpSide, 1.0f))
+		{
+			// Carry on the way the jump was going.
+			HeadSlideSign = FMath::Sign(JumpSide);
+		}
+		else if (FMath::Abs(SideOffset) > 1.0f)
+		{
+			// Neutral jump: slide off the side we're on.
+			HeadSlideSign = FMath::Sign(SideOffset);
+		}
+		else
+		{
+			// Dead centre with no momentum: go past them.
+			HeadSlideSign = FMath::Sign(
+				FVector::DotProduct(GetActorForwardVector(), CameraRight));
+		}
+
+		if (HeadSlideSign == 0.0f)
+		{
+			HeadSlideSign = 1.0f;
+		}
+	}
+
+	// Never slower than the jump already was.
+	const float SlideSpeed =
+		FMath::Max(HeadSlideOffSpeed, JumpSide * HeadSlideSign);
+
+	LockedAirVelocity = CameraRight * HeadSlideSign * SlideSpeed;
+	bAirVelocityLocked = true;
+
+	// Deactivate collision with opponent until landing.
+	SetBlockedByOpponent(false);
+}
+
+FVector AFighter::GetCameraRight() const
+{
+	const APlayerController* PlayerController =
+		Cast<APlayerController>(GetController());
+
+	if (!PlayerController)
+	{
+		PlayerController = GetWorld()->GetFirstPlayerController();
+	}
+
+	if (!PlayerController)
+	{
+		return FVector::RightVector;
+	}
+
+	FVector CameraLocation;
+	FRotator CameraRotation;
+	PlayerController->GetPlayerViewPoint(CameraLocation, CameraRotation);
+
+	return FRotator(0.0f, CameraRotation.Yaw, 0.0f)
+		.RotateVector(FVector::RightVector);
+}
+
+// Lock the jump's horizontal direction at takeoff.
+void AFighter::CommitJump()
+{
+	if (!GetCharacterMovement()->IsMovingOnGround())
+	{
+		return;
+	}
+
+	const FVector CameraRight = GetCameraRight();
+
+	// Only left/right input counts, so the jump stays on one axis.
+	const float HeldInput = FVector::DotProduct(
+		GetLastMovementInputVector() + GetPendingMovementInputVector(),
+		CameraRight);
+
+	const float Direction =
+		FMath::Abs(HeldInput) > 0.1f ? FMath::Sign(HeldInput) : 0.0f;
+
+	LockedAirVelocity = CameraRight * Direction * JumpHorizontalSpeed;
+	bAirVelocityLocked = true;
+}
+
+// Keep the committed velocity every tick, even when the opponent blocks it,
+// so a forward jump hugs them until it clears.
+void AFighter::LockJumpMomentum()
+{
+	if (!bAirVelocityLocked || !GetCharacterMovement()->IsFalling())
+	{
+		return;
+	}
+
+	FVector& Velocity = GetCharacterMovement()->Velocity;
+	Velocity.X = LockedAirVelocity.X;
+	Velocity.Y = LockedAirVelocity.Y;
+}
+
+void AFighter::Landed(const FHitResult& Hit)
+{
+	Super::Landed(Hit);
+
+	bAirVelocityLocked = false;
+	HeadSlideSign = 0.0f;
+	LockedAirVelocity = FVector::ZeroVector;
+	SetBlockedByOpponent(true);
+}
+
 void AFighter::Tick(float DeltaTime)
 {
     Super::Tick(DeltaTime);
 
     FaceOpponent();
+	SlideOffOpponentHead();
+	LockJumpMomentum();
 
 	AFightGameMode* GameMode = Cast<AFightGameMode>(GetWorld()->GetAuthGameMode());
 
@@ -112,6 +284,7 @@ void AFighter::Tick(float DeltaTime)
         if (ActiveVerticalDirection == EVerticalDirection::Up)
         {
             CurrentMovementState = EFighterMovementState::Jumping;
+			CommitJump();
             Jump();
         }
         else
@@ -353,6 +526,7 @@ void AFighter::StartJump()
         return;
     }
 
+	CommitJump();
     Jump();
 }
 
