@@ -16,7 +16,11 @@ UCLASS()
 class STREETBRAWL_API UFightHUDWidget : public UUserWidget
 {
 	GENERATED_BODY()
-	
+
+public:
+	void ShowAnnouncement(const FText& Text);
+	void HideAnnouncement();
+
 protected:
 	virtual void NativeTick(const FGeometry& MyGeometry, float InDeltaTime) override;
 	void UpdateRoundIndicator(UImage* Indicator, bool bWon);
@@ -48,4 +52,8 @@ protected:
 
 	UPROPERTY(meta = (BindWidget))
 	TObjectPtr<UImage> Player2Round2;
+
+	// Round start text
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UTextBlock> AnnouncerText;
 };
