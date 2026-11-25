@@ -153,9 +153,6 @@ void AFightGameMode::BeginPlay()
 	Player1Controller->SetInputMode(FInputModeGameOnly());
 	Player1Controller->bShowMouseCursor = false;
 
-	// Register both fighters and start the match
-	RegisterFighters(Fighter1, Fighter2);
-
 	// Create and display the fight HUD
 	if (FightHUDWidgetClass)
 	{
@@ -166,6 +163,9 @@ void AFightGameMode::BeginPlay()
 			FightHUDWidget->AddToViewport();
 		}
 	}
+
+	// Register both fighters and start the match
+	RegisterFighters(Fighter1, Fighter2);
 }
 
 void AFightGameMode::RegisterFighters(AFighter* Fighter1, AFighter* Fighter2)
@@ -284,15 +284,44 @@ void AFightGameMode::StartRound()
 	Player1->ResetHealth();
 	Player2->ResetHealth();
 
-	// Reset the round timer
+	// Reset the round timer (round stays inactive until "Fight!")
 	RemainingTime = RoundDuration;
 	bRoundEndPending = false;
+
+	if (FightHUDWidget)
+	{
+		FightHUDWidget->ShowAnnouncement(FText::FromString(TEXT("Ready?")));
+	}
+
+	GetWorldTimerManager().SetTimer(BeginFightTimerHandle, this, &AFightGameMode::BeginFight, ReadyDuration, false);
+
+	UE_LOG(LogTemp, Log, TEXT("Round %d: Ready?"), CurrentRound);
+}
+
+void AFightGameMode::BeginFight()
+{
 	bRoundActive = true;
 
 	GetWorldTimerManager().SetTimer(RoundTimerHandle, this, &AFightGameMode::UpdateRoundTimer, 1.0f, true);
 
+	if (FightHUDWidget)
+	{
+		FightHUDWidget->ShowAnnouncement(FText::FromString(TEXT("Fight!")));
+	}
+
+	GetWorldTimerManager().SetTimer(AnnouncementTimerHandle, this, &AFightGameMode::HideAnnouncement, FightTextDuration, false);
+
 	UE_LOG(LogTemp, Log, TEXT("Round %d started! Time: %d"), CurrentRound, RemainingTime);
 }
+
+void AFightGameMode::HideAnnouncement()
+{
+	if (FightHUDWidget)
+	{
+		FightHUDWidget->HideAnnouncement();
+	}
+}
+
 
 void AFightGameMode::EndRound()
 {
