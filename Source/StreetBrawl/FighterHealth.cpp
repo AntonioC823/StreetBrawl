@@ -19,6 +19,12 @@ void AFighter::ReceiveDamage(float DamageAmount)
 		return;
 	}
 
+	// Reduce incoming damage by 90% while blocking.
+	if (bIsBlocking)
+	{
+		DamageAmount *= 0.1f;
+	}
+
 	CurrentHealth = FMath::Clamp(CurrentHealth - DamageAmount, 0.0f, MaxHealth);
 
 	UE_LOG(LogTemp, Log, TEXT("%s took %.1f damage. Health: %.1f / %.1f"), *GetName(), DamageAmount, CurrentHealth, MaxHealth);
