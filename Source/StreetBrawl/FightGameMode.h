@@ -66,6 +66,8 @@ public:
 
 	// Round management
 	void StartRound();
+	void BeginFight();
+	void HideAnnouncement();
 	void EndRound();
 	void UpdateRoundTimer();
 	bool IsRoundActive() const;
@@ -121,6 +123,16 @@ protected:
 	bool bRoundActive = false;
 	bool bRoundEndPending = false;
 	FTimerHandle NextRoundTimerHandle;
+
+	 // Round start announcer
+	UPROPERTY(EditDefaultsOnly, Category = "Game Logic|Rounds")
+	float ReadyDuration = 1.5f;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Game Logic|Rounds")
+	float FightTextDuration = 1.0f;
+
+	FTimerHandle BeginFightTimerHandle;
+	FTimerHandle AnnouncementTimerHandle;
 
 	// Fight HUD
 	UPROPERTY(EditDefaultsOnly, Category = "Game Logic|HUD")

@@ -70,3 +70,20 @@ void UFightHUDWidget::UpdateRoundIndicator(UImage* Indicator, bool bWon)
 		DynamicMaterial->SetScalarParameterValue(TEXT("IsWon"), bWon ? 1.0f : 0.0f);
 	}
 }
+
+void UFightHUDWidget::ShowAnnouncement(const FText& Text)
+{
+	if (AnnouncerText)
+	{
+		AnnouncerText->SetText(Text);
+		AnnouncerText->SetVisibility(ESlateVisibility::HitTestInvisible);
+	}
+}
+
+void UFightHUDWidget::HideAnnouncement()
+{
+	if (AnnouncerText)
+	{
+		AnnouncerText->SetVisibility(ESlateVisibility::Collapsed);
+	}
+}

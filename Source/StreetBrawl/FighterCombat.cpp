@@ -2,6 +2,8 @@
 
 #include "Components/BoxComponent.h"
 #include "Animation/AnimMontage.h"
+#include "Animation/AnimInstance.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "Engine/World.h"
 
 #include "FightGameMode.h"
@@ -17,7 +19,7 @@ void AFighter::LightPunch()
 		return;
 	}
 
-	if (bIsAttacking || !LightPunchAnimation)
+	if (bIsAttacking || bIsBlocking || bIsReactingToHit || !LightPunchAnimation)
 	{
 		return;
 	}
@@ -49,7 +51,7 @@ void AFighter::HeavyPunch()
 		return;
 	}
 
-	if (bIsAttacking || !HeavyPunchAnimation)
+	if (bIsAttacking || bIsBlocking || bIsReactingToHit || !HeavyPunchAnimation)
 	{
 		return;
 	}
@@ -81,7 +83,7 @@ void AFighter::LightKick()
 		return;
 	}
 
-	if (bIsAttacking || !LightKickAnimation)
+	if (bIsAttacking || bIsBlocking || bIsReactingToHit || !LightKickAnimation)
 	{
 		return;
 	}
@@ -113,7 +115,7 @@ void AFighter::HeavyKick()
 		return;
 	}
 
-	if (bIsAttacking || !HeavyKickAnimation)
+	if (bIsAttacking || bIsBlocking || bIsReactingToHit || !HeavyKickAnimation)
 	{
 		return;
 	}
@@ -134,6 +136,103 @@ void AFighter::HeavyKick()
 	EnableAttackHitbox(RightFootHitbox);
 
     UE_LOG(LogTemp, Log, TEXT("Heavy Kick"));
+}
+
+// Blocking
+void AFighter::StartBlock()
+{
+	AFightGameMode* GameMode = Cast<AFightGameMode>(GetWorld()->GetAuthGameMode());
+
+	if (GameMode && !GameMode->IsRoundActive())
+	{
+		return;
+	}
+
+	if (bIsAttacking || bIsBlocking || bIsReactingToHit || !BlockAnimation || !GetCharacterMovement()->IsMovingOnGround())
+	{
+		return;
+	}
+
+	StopMovement();
+
+	bIsBlocking = true;
+
+	if (PlayAnimMontage(BlockAnimation) <= 0.0f)
+	{
+		bIsBlocking = false;
+	}
+}
+
+void AFighter::EndBlock()
+{
+	if (!bIsBlocking)
+	{
+		return;
+	}
+
+	bIsBlocking = false;
+
+	if (UAnimInstance* AnimInstance = GetMesh()->GetAnimInstance())
+	{
+		AnimInstance->Montage_Resume(BlockAnimation);
+	}
+}
+
+void AFighter::HoldBlock()
+{
+	if (!bIsBlocking)
+	{
+		return;
+	}
+
+	if (UAnimInstance* AnimInstance = GetMesh()->GetAnimInstance())
+	{
+		AnimInstance->Montage_Pause(BlockAnimation);
+	}
+}
+
+// Hit reactions
+void AFighter::PlayHitReaction(bool bHitFace)
+{
+	if (bIsBlocking || CurrentHealth <= 0.0f)
+	{
+		return;
+	}
+
+	UAnimMontage* HitReactionAnimation = bHitFace ? HitReactFaceAnimation.Get() : HitReactBodyAnimation.Get();
+
+	if (!HitReactionAnimation)
+	{
+		return;
+	}
+
+	StopMovement();
+
+	// Interrupt the fighter's current attack.
+	bIsAttacking = false;
+	CurrentAttack = EAttackType::None;
+	AttackElapsedTime = 0.0f;
+	AttackDuration = 0.0f;
+
+	DisableAttackHitbox();
+
+	bIsReactingToHit = PlayAnimMontage(HitReactionAnimation) > 0.0f;
+
+	if (bIsReactingToHit)
+	{
+		if (UAnimInstance* AnimInstance = GetMesh()->GetAnimInstance())
+		{
+			FOnMontageEnded EndDelegate;
+			EndDelegate.BindUObject(this, &AFighter::OnHitReactionEnded);
+
+			AnimInstance->Montage_SetEndDelegate(EndDelegate, HitReactionAnimation);
+		}
+	}
+}
+
+void AFighter::OnHitReactionEnded(UAnimMontage* Montage, bool bInterrupted)
+{
+	bIsReactingToHit = false;
 }
 
 void AFighter::EnableAttackHitbox(UBoxComponent* Hitbox)
@@ -222,6 +321,11 @@ void AFighter::OnAttackHitboxOverlap(
 	bHasHitOpponent = true;
 
 	HitFighter->ReceiveDamage(DamageAmount);
+
+	// Play the hit reaction based on the affected hurtbox.
+	const bool bHitFace = OtherComp == HitFighter->HeadHurtbox.Get();
+
+	HitFighter->PlayHitReaction(bHitFace);
 
 	UE_LOG(LogTemp, Log, TEXT("Attack hit another fighter!"));
 }

@@ -41,6 +41,9 @@ struct FFighterInputActions
 
 	UPROPERTY(EditDefaultsOnly, Category = "Fighter|Input")
 	TObjectPtr<UInputAction> HeavyKickAction;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Fighter|Input")
+	TObjectPtr<UInputAction> BlockAction;
 };
 
 
@@ -174,6 +177,15 @@ protected:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Fighter|Animations")
 	TObjectPtr<UAnimMontage> HeavyKickAnimation;
 
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Fighter|Animations")
+	TObjectPtr<UAnimMontage> BlockAnimation;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Fighter|Animations")
+	TObjectPtr<UAnimMontage> HitReactBodyAnimation;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Fighter|Animations")
+	TObjectPtr<UAnimMontage> HitReactFaceAnimation;
+
     // Input settings - routes actions to struct
     UPROPERTY(EditDefaultsOnly, Category = "Fighter|Input")
     FFighterInputActions InputActions;
@@ -268,6 +280,8 @@ private:
 
 	bool bHasHitOpponent = false;
 	bool bIsAttacking = false;
+	bool bIsBlocking = false;
+	bool bIsReactingToHit = false;
 
 	float AttackElapsedTime = 0.0f;
 	float AttackDuration = 0.0f;
@@ -307,6 +321,17 @@ private:
     void HeavyPunch();
     void LightKick();
     void HeavyKick();
+
+	// Blocking
+	void StartBlock();
+	void EndBlock();
+
+	UFUNCTION(BlueprintCallable, Category = "Fighter|Combat")
+	void HoldBlock();
+
+	// Hit reactions
+	void PlayHitReaction(bool bHitFace);
+	void OnHitReactionEnded(UAnimMontage* Montage, bool bInterrupted);
 
     // Combat collision
 	void EnableAttackHitbox(UBoxComponent* Hitbox);
