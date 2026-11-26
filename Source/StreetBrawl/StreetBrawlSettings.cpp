@@ -71,7 +71,7 @@ void UStreetBrawlSettings::ApplyAudioSettings(const UObject* WorldContext)
 
 // Key remapping
 
-const FStreetBrawlKeyOverride* UStreetBrawlSettings::FindOverride(const UInputMappingContext* BaseContext, const UInputAction* Action, const FKey& DefaultKey) const
+const FStreetBrawlKeyOverride* UStreetBrawlSettings::FindOverride(const UInputMappingContext* BaseContext, const UInputAction* Action, const FKey& DefaultKey, int32 PlayerIndex) const
 {
 	if (!BaseContext || !Action)
 	{
@@ -85,52 +85,56 @@ const FStreetBrawlKeyOverride* UStreetBrawlSettings::FindOverride(const UInputMa
 	{
 		return Override.ContextPath == ContextPath
 			&& Override.ActionPath == ActionPath
-			&& Override.DefaultKey == DefaultKey;
+			&& Override.DefaultKey == DefaultKey
+			&& Override.PlayerIndex == PlayerIndex;
 	});
 }
 
-UInputMappingContext* UStreetBrawlSettings::GetRemappedContext(const UInputMappingContext* BaseContext)
+UInputMappingContext* UStreetBrawlSettings::GetRemappedContext(const UInputMappingContext* BaseContext, int32 PlayerIndex)
 {
 	if (!BaseContext)
 	{
 		return nullptr;
 	}
 
-	UInputMappingContext* Key = const_cast<UInputMappingContext*>(BaseContext);
-	if (TObjectPtr<UInputMappingContext>* Existing = RemappedContexts.Find(Key))
+	const FStreetBrawlRemappedContext* Existing = RemappedContexts.FindByPredicate([&](const FStreetBrawlRemappedContext& Entry)
 	{
-		return *Existing;
+		return Entry.Base == BaseContext && Entry.PlayerIndex == PlayerIndex;
+	});
+	if (Existing && Existing->Copy)
+	{
+		return Existing->Copy;
 	}
 
 	// Work on a transient copy so the asset itself (and the editor's copy in PIE) is never modified.
-	UInputMappingContext* Copy = DuplicateObject<UInputMappingContext>(BaseContext, GetTransientPackage());
-	RemappedContexts.Add(Key, Copy);
-	RefreshRemappedContext(BaseContext);
-	return Copy;
+	FStreetBrawlRemappedContext& Entry = RemappedContexts.AddDefaulted_GetRef();
+	Entry.Base = const_cast<UInputMappingContext*>(BaseContext);
+	Entry.PlayerIndex = PlayerIndex;
+	Entry.Copy = DuplicateObject<UInputMappingContext>(BaseContext, GetTransientPackage());
+	RefreshRemappedContext(Entry);
+	return Entry.Copy;
 }
 
-void UStreetBrawlSettings::RefreshRemappedContext(const UInputMappingContext* BaseContext)
+void UStreetBrawlSettings::RefreshRemappedContext(const FStreetBrawlRemappedContext& Entry)
 {
-	TObjectPtr<UInputMappingContext>* CopyPtr = RemappedContexts.Find(const_cast<UInputMappingContext*>(BaseContext));
-	if (!CopyPtr || !*CopyPtr)
+	if (!Entry.Base || !Entry.Copy)
 	{
 		return;
 	}
 
-	UInputMappingContext* Copy = *CopyPtr;
-	const TArray<FEnhancedActionKeyMapping>& BaseMappings = BaseContext->GetMappings();
-	const int32 Count = FMath::Min(BaseMappings.Num(), Copy->GetMappings().Num());
+	const TArray<FEnhancedActionKeyMapping>& BaseMappings = Entry.Base->GetMappings();
+	const int32 Count = FMath::Min(BaseMappings.Num(), Entry.Copy->GetMappings().Num());
 
 	for (int32 Index = 0; Index < Count; ++Index)
 	{
 		const FEnhancedActionKeyMapping& Base = BaseMappings[Index];
-		const FStreetBrawlKeyOverride* Override = FindOverride(BaseContext, Base.Action, Base.Key);
+		const FStreetBrawlKeyOverride* Override = FindOverride(Entry.Base, Base.Action, Base.Key, Entry.PlayerIndex);
 		// Editing the key in place keeps the mapping's modifiers and triggers (e.g. WASD swizzle/negate).
-		Copy->GetMapping(Index).Key = Override ? Override->NewKey : Base.Key;
+		Entry.Copy->GetMapping(Index).Key = Override ? Override->NewKey : Base.Key;
 	}
 }
 
-FKey UStreetBrawlSettings::GetBoundKey(const UInputMappingContext* BaseContext, int32 MappingIndex) const
+FKey UStreetBrawlSettings::GetBoundKey(const UInputMappingContext* BaseContext, int32 MappingIndex, int32 PlayerIndex) const
 {
 	if (!BaseContext || !BaseContext->GetMappings().IsValidIndex(MappingIndex))
 	{
@@ -138,11 +142,11 @@ FKey UStreetBrawlSettings::GetBoundKey(const UInputMappingContext* BaseContext, 
 	}
 
 	const FEnhancedActionKeyMapping& Base = BaseContext->GetMappings()[MappingIndex];
-	const FStreetBrawlKeyOverride* Override = FindOverride(BaseContext, Base.Action, Base.Key);
+	const FStreetBrawlKeyOverride* Override = FindOverride(BaseContext, Base.Action, Base.Key, PlayerIndex);
 	return Override ? Override->NewKey : Base.Key;
 }
 
-void UStreetBrawlSettings::RemapKey(const UInputMappingContext* BaseContext, int32 MappingIndex, const FKey& NewKey)
+void UStreetBrawlSettings::RemapKey(const UInputMappingContext* BaseContext, int32 MappingIndex, const FKey& NewKey, int32 PlayerIndex)
 {
 	if (!BaseContext || !BaseContext->GetMappings().IsValidIndex(MappingIndex) || !NewKey.IsValid())
 	{
@@ -161,19 +165,27 @@ void UStreetBrawlSettings::RemapKey(const UInputMappingContext* BaseContext, int
 	{
 		return Override.ContextPath == ContextPath
 			&& Override.ActionPath == ActionPath
-			&& Override.DefaultKey == Base.Key;
+			&& Override.DefaultKey == Base.Key
+			&& Override.PlayerIndex == PlayerIndex;
 	});
 
 	if (NewKey != Base.Key)
 	{
 		FStreetBrawlKeyOverride& Override = KeyOverrides.AddDefaulted_GetRef();
 		Override.ContextPath = ContextPath;
+		Override.PlayerIndex = PlayerIndex;
 		Override.ActionPath = ActionPath;
 		Override.DefaultKey = Base.Key;
 		Override.NewKey = NewKey;
 	}
 
-	RefreshRemappedContext(BaseContext);
+	for (const FStreetBrawlRemappedContext& Entry : RemappedContexts)
+	{
+		if (Entry.Base == BaseContext && Entry.PlayerIndex == PlayerIndex)
+		{
+			RefreshRemappedContext(Entry);
+		}
+	}
 	RebuildAllPlayerMappings();
 	SaveSettings();
 }
@@ -182,11 +194,9 @@ void UStreetBrawlSettings::ResetAllKeys()
 {
 	KeyOverrides.Reset();
 
-	TArray<TObjectPtr<UInputMappingContext>> BaseContexts;
-	RemappedContexts.GetKeys(BaseContexts);
-	for (UInputMappingContext* BaseContext : BaseContexts)
+	for (const FStreetBrawlRemappedContext& Entry : RemappedContexts)
 	{
-		RefreshRemappedContext(BaseContext);
+		RefreshRemappedContext(Entry);
 	}
 
 	RebuildAllPlayerMappings();

@@ -41,9 +41,10 @@ void AFighter::SetupPlayerInputComponent(
 	// Use copies of the mapping contexts with the player's rebinds from the options menu applied.
 	UStreetBrawlSettings* Settings = UStreetBrawlSettings::Get();
 
+	// Each local player has their own gamepad, so each gets their own gamepad rebinds.
 	if (GamepadMappingContext)
 	{
-		InputSubsystem->AddMappingContext(Settings ? Settings->GetRemappedContext(GamepadMappingContext) : GamepadMappingContext.Get(), 0);
+		InputSubsystem->AddMappingContext(Settings ? Settings->GetRemappedContext(GamepadMappingContext, LocalPlayer->GetLocalPlayerIndex()) : GamepadMappingContext.Get(), 0);
 	}
 
 	if (bIsPlayer1)

@@ -41,6 +41,10 @@ struct FStreetBrawlRemappableContext
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Controls")
 	TSoftObjectPtr<UInputMappingContext> Context;
+
+	// Local player whose own copy of Context this edits (e.g. 0 = Player 1's gamepad), or -1 if every player shares it.
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Controls")
+	int32 PlayerIndex = INDEX_NONE;
 };
 
 /**
@@ -79,6 +83,7 @@ private:
 	{
 		TWeakObjectPtr<UInputMappingContext> Context;
 		int32 MappingIndex = INDEX_NONE;
+		int32 PlayerIndex = INDEX_NONE;
 		bool bGamepad = false;
 		TWeakObjectPtr<UTextBlock> KeyText;
 	};
