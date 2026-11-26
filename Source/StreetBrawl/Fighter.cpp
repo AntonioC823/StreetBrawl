@@ -191,6 +191,12 @@ void AFighter::ResetMovementState()
 	bHasHitOpponent = false;
 	CurrentAttack = EAttackType::None;
 
+	// Reset block state
+	bIsBlocking = false;
+
+	// Reset reaction state
+	bIsReactingToHit = false;
+
 	AttackElapsedTime = 0.0f;
 	AttackDuration = 0.0f;
 

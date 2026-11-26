@@ -205,4 +205,25 @@ void AFighter::BindFighterActions(UEnhancedInputComponent* EnhancedInput,
 			TargetFighter,
 			&AFighter::HeavyKick);
 	}
+
+	if (Actions.BlockAction)
+	{
+		EnhancedInput->BindAction(
+			Actions.BlockAction,
+			ETriggerEvent::Started,
+			TargetFighter,
+			&AFighter::StartBlock);
+
+		EnhancedInput->BindAction(
+			Actions.BlockAction,
+			ETriggerEvent::Completed,
+			TargetFighter,
+			&AFighter::EndBlock);
+
+		EnhancedInput->BindAction(
+			Actions.BlockAction,
+			ETriggerEvent::Canceled,
+			TargetFighter,
+			&AFighter::EndBlock);
+	}
 }

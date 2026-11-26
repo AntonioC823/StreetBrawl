@@ -436,7 +436,7 @@ void AFighter::Move(const FInputActionValue& Value)
 		return;
 	}
 
-	if (bIsAttacking)
+	if (bIsAttacking || bIsBlocking || bIsReactingToHit)
 	{
 		return;
 	}
@@ -515,7 +515,7 @@ void AFighter::StartJump()
 		return;
 	}
 
-	if (bIsAttacking)
+	if (bIsAttacking || bIsBlocking || bIsReactingToHit)
 	{
 		return;
 	}
@@ -565,7 +565,7 @@ void AFighter::HandleVerticalPressed(EVerticalDirection InputDirection)
 		return;
 	}
 
-	if (bIsAttacking)
+	if (bIsAttacking || bIsBlocking || bIsReactingToHit)
 	{
 		return;
 	}
