@@ -52,15 +52,17 @@ UStreetBrawlOptionsMenu::UStreetBrawlOptionsMenu(const FObjectInitializer& Objec
 {
 	SetIsFocusable(true);
 
-	auto AddContext = [this](const FText& Name, const TCHAR* Path)
+	auto AddContext = [this](const FText& Name, const TCHAR* Path, int32 PlayerIndex = INDEX_NONE)
 	{
 		FStreetBrawlRemappableContext& Entry = RemappableContexts.AddDefaulted_GetRef();
 		Entry.DisplayName = Name;
 		Entry.Context = TSoftObjectPtr<UInputMappingContext>(FSoftObjectPath(Path));
+		Entry.PlayerIndex = PlayerIndex;
 	};
 	AddContext(LOCTEXT("P1Keyboard", "Player 1 - Keyboard"), TEXT("/Game/Input/IMC_P1_Keyboard.IMC_P1_Keyboard"));
 	AddContext(LOCTEXT("P2Keyboard", "Player 2 - Keyboard"), TEXT("/Game/Input/IMC_P2_Keyboard.IMC_P2_Keyboard"));
-	AddContext(LOCTEXT("Gamepad", "Gamepad"), TEXT("/Game/Input/IMC_Gamepad.IMC_Gamepad"));
+	AddContext(LOCTEXT("P1Gamepad", "Player 1 - Gamepad"), TEXT("/Game/Input/IMC_Gamepad.IMC_Gamepad"), 0);
+	AddContext(LOCTEXT("P2Gamepad", "Player 2 - Gamepad"), TEXT("/Game/Input/IMC_Gamepad.IMC_Gamepad"), 1);
 
 	NormalStyle = OptionsStyle::MakeButtonStyle(OptionsStyle::ButtonBase, OptionsStyle::AccentDark, OptionsStyle::Accent);
 	FocusedStyle = OptionsStyle::MakeButtonStyle(OptionsStyle::Accent, OptionsStyle::Accent, OptionsStyle::AccentDark);
@@ -358,6 +360,7 @@ UWidget* UStreetBrawlOptionsMenu::BuildControlsPage()
 			FKeyRow& KeyRow = KeyRows.AddDefaulted_GetRef();
 			KeyRow.Context = Context;
 			KeyRow.MappingIndex = Index;
+			KeyRow.PlayerIndex = Entry.PlayerIndex;
 			KeyRow.bGamepad = Mapping.Key.IsGamepadKey();
 
 			UHorizontalBox* Row = WidgetTree->ConstructWidget<UHorizontalBox>();
@@ -732,20 +735,22 @@ void UStreetBrawlOptionsMenu::ApplyRebind(const FKey& NewKey)
 	}
 
 	const FKeyRow& Target = KeyRows[ListeningRow];
-	const FKey OldKey = Settings->GetBoundKey(Target.Context.Get(), Target.MappingIndex);
+	const FKey OldKey = Settings->GetBoundKey(Target.Context.Get(), Target.MappingIndex, Target.PlayerIndex);
 
-	// Both keyboard players share one keyboard, so if another action already uses this key, swap them.
+	// If another action already uses this key on the same device, swap them. Both keyboard players
+	// share one keyboard, but each player has their own gamepad, so gamepad swaps stay within one player.
 	for (int32 Index = 0; Index < KeyRows.Num(); ++Index)
 	{
 		const FKeyRow& Other = KeyRows[Index];
-		if (Index != ListeningRow && Other.bGamepad == Target.bGamepad
-			&& Settings->GetBoundKey(Other.Context.Get(), Other.MappingIndex) == NewKey)
+		const bool bSameDevice = Other.bGamepad == Target.bGamepad && (!Target.bGamepad || Other.PlayerIndex == Target.PlayerIndex);
+		if (Index != ListeningRow && bSameDevice
+			&& Settings->GetBoundKey(Other.Context.Get(), Other.MappingIndex, Other.PlayerIndex) == NewKey)
 		{
-			Settings->RemapKey(Other.Context.Get(), Other.MappingIndex, OldKey);
+			Settings->RemapKey(Other.Context.Get(), Other.MappingIndex, OldKey, Other.PlayerIndex);
 		}
 	}
 
-	Settings->RemapKey(Target.Context.Get(), Target.MappingIndex, NewKey);
+	Settings->RemapKey(Target.Context.Get(), Target.MappingIndex, NewKey, Target.PlayerIndex);
 	StopListening();
 	RefreshKeyText();
 }
@@ -765,7 +770,7 @@ void UStreetBrawlOptionsMenu::RefreshKeyText()
 		{
 			if (Index != ListeningRow)
 			{
-				KeyText->SetText(Settings->GetBoundKey(Row.Context.Get(), Row.MappingIndex).GetDisplayName(false));
+				KeyText->SetText(Settings->GetBoundKey(Row.Context.Get(), Row.MappingIndex, Row.PlayerIndex).GetDisplayName(false));
 			}
 		}
 	}

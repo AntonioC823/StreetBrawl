@@ -9,6 +9,7 @@ class UInputMappingContext;
 class UInputAction;
 
 // One player-made key change: in Context, the mapping of Action that defaults to DefaultKey now uses NewKey.
+// PlayerIndex is the local player it belongs to (each player's gamepad), or INDEX_NONE when shared (the keyboard).
 USTRUCT()
 struct FStreetBrawlKeyOverride
 {
@@ -18,6 +19,9 @@ struct FStreetBrawlKeyOverride
 	FString ContextPath;
 
 	UPROPERTY(config)
+	int32 PlayerIndex = INDEX_NONE;
+
+	UPROPERTY(config)
 	FString ActionPath;
 
 	UPROPERTY(config)
@@ -25,6 +29,21 @@ struct FStreetBrawlKeyOverride
 
 	UPROPERTY(config)
 	FKey NewKey;
+};
+
+// A runtime copy of a mapping context with one player's overrides applied.
+USTRUCT()
+struct FStreetBrawlRemappedContext
+{
+	GENERATED_BODY()
+
+	UPROPERTY(Transient)
+	TObjectPtr<UInputMappingContext> Base;
+
+	int32 PlayerIndex = INDEX_NONE;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UInputMappingContext> Copy;
 };
 
 /**
@@ -66,14 +85,15 @@ public:
 	/**
 	 * Returns a runtime copy of BaseContext with the player's key overrides applied.
 	 * Add this to the Enhanced Input subsystem instead of the asset itself.
+	 * PlayerIndex selects that local player's own overrides (e.g. their gamepad); INDEX_NONE is the shared set.
 	 */
-	UInputMappingContext* GetRemappedContext(const UInputMappingContext* BaseContext);
+	UInputMappingContext* GetRemappedContext(const UInputMappingContext* BaseContext, int32 PlayerIndex = INDEX_NONE);
 
 	// Key currently bound to the mapping at MappingIndex in BaseContext.
-	FKey GetBoundKey(const UInputMappingContext* BaseContext, int32 MappingIndex) const;
+	FKey GetBoundKey(const UInputMappingContext* BaseContext, int32 MappingIndex, int32 PlayerIndex = INDEX_NONE) const;
 
 	// Rebinds one mapping of BaseContext and saves.
-	void RemapKey(const UInputMappingContext* BaseContext, int32 MappingIndex, const FKey& NewKey);
+	void RemapKey(const UInputMappingContext* BaseContext, int32 MappingIndex, const FKey& NewKey, int32 PlayerIndex = INDEX_NONE);
 
 	// Clears every key override and saves.
 	void ResetAllKeys();
@@ -94,11 +114,11 @@ protected:
 	TArray<FStreetBrawlKeyOverride> KeyOverrides;
 
 private:
-	const FStreetBrawlKeyOverride* FindOverride(const UInputMappingContext* BaseContext, const UInputAction* Action, const FKey& DefaultKey) const;
-	void RefreshRemappedContext(const UInputMappingContext* BaseContext);
+	const FStreetBrawlKeyOverride* FindOverride(const UInputMappingContext* BaseContext, const UInputAction* Action, const FKey& DefaultKey, int32 PlayerIndex) const;
+	void RefreshRemappedContext(const FStreetBrawlRemappedContext& Entry);
 	void RebuildAllPlayerMappings() const;
 
-	// Runtime copies handed to the input subsystem, keyed by the source asset.
+	// Runtime copies handed to the input subsystem, one per source asset and player.
 	UPROPERTY(Transient)
-	TMap<TObjectPtr<UInputMappingContext>, TObjectPtr<UInputMappingContext>> RemappedContexts;
+	TArray<FStreetBrawlRemappedContext> RemappedContexts;
 };
