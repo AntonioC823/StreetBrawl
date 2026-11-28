@@ -38,8 +38,6 @@ void AFighter::LightPunch()
 
 	EnableAttackHitbox(LeftHandHitbox);
 	EnableAttackHitbox(RightHandHitbox);
-
-    UE_LOG(LogTemp, Log, TEXT("Light Punch"));
 }
 
 void AFighter::HeavyPunch()
@@ -70,8 +68,6 @@ void AFighter::HeavyPunch()
 
 	EnableAttackHitbox(LeftHandHitbox);
 	EnableAttackHitbox(RightHandHitbox);
-
-    UE_LOG(LogTemp, Log, TEXT("Heavy Punch"));
 }
 
 void AFighter::LightKick()
@@ -102,8 +98,6 @@ void AFighter::LightKick()
 
 	EnableAttackHitbox(LeftFootHitbox);
 	EnableAttackHitbox(RightFootHitbox);
-
-    UE_LOG(LogTemp, Log, TEXT("Light Kick"));
 }
 
 void AFighter::HeavyKick()
@@ -134,8 +128,6 @@ void AFighter::HeavyKick()
 
 	EnableAttackHitbox(LeftFootHitbox);
 	EnableAttackHitbox(RightFootHitbox);
-
-    UE_LOG(LogTemp, Log, TEXT("Heavy Kick"));
 }
 
 // Blocking
@@ -326,6 +318,4 @@ void AFighter::OnAttackHitboxOverlap(
 	const bool bHitFace = OtherComp == HitFighter->HeadHurtbox.Get();
 
 	HitFighter->PlayHitReaction(bHitFace);
-
-	UE_LOG(LogTemp, Log, TEXT("Attack hit another fighter!"));
 }

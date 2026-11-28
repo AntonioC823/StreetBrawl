@@ -194,10 +194,6 @@ void AFightGameMode::RegisterFighters(AFighter* Fighter1, AFighter* Fighter2)
 
 	InitialFighterDistance = FVector::Dist2D(Player1->GetActorLocation(), Player2->GetActorLocation());
 
-	UE_LOG(LogTemp, Log, TEXT("Initial fighter distance: %.2f"), InitialFighterDistance);
-
-	UE_LOG(LogTemp, Log, TEXT("Fighters registered: %s vs %s"), *Player1->GetName(), *Player2->GetName());
-
 	StartRound();
 }
 
@@ -294,8 +290,6 @@ void AFightGameMode::StartRound()
 	}
 
 	GetWorldTimerManager().SetTimer(BeginFightTimerHandle, this, &AFightGameMode::BeginFight, ReadyDuration, false);
-
-	UE_LOG(LogTemp, Log, TEXT("Round %d: Ready?"), CurrentRound);
 }
 
 void AFightGameMode::BeginFight()
@@ -310,8 +304,6 @@ void AFightGameMode::BeginFight()
 	}
 
 	GetWorldTimerManager().SetTimer(AnnouncementTimerHandle, this, &AFightGameMode::HideAnnouncement, FightTextDuration, false);
-
-	UE_LOG(LogTemp, Log, TEXT("Round %d started! Time: %d"), CurrentRound, RemainingTime);
 }
 
 void AFightGameMode::HideAnnouncement()
@@ -349,25 +341,17 @@ void AFightGameMode::EndRound()
 	if (Health1 > Health2)
 	{
 		Player1Wins++;
-
-		UE_LOG(LogTemp, Log, TEXT("Player 1 wins Round %d!"), CurrentRound);
 	}
 	else if (Health2 > Health1)
 	{
 		Player2Wins++;
-
-		UE_LOG(LogTemp, Log, TEXT("Player 2 wins Round %d!"), CurrentRound);
 	}
 	else
 	{
 		// Draw: both players receive a round win
 		Player1Wins++;
 		Player2Wins++;
-
-		UE_LOG(LogTemp, Log, TEXT("Round %d is a draw!"), CurrentRound);
 	}
-
-	UE_LOG(LogTemp, Log, TEXT("Score: Player 1: %d | Player 2: %d"), Player1Wins, Player2Wins);
 
 	if (Player1Wins >= WinsRequired || Player2Wins >= WinsRequired)
 	{
@@ -392,15 +376,11 @@ void AFightGameMode::UpdateRoundTimer()
 	if (RemainingTime > 0)
 	{
 		RemainingTime--;
-
-		UE_LOG(LogTemp, Log, TEXT("Time Remaining: %d"), RemainingTime);
 	}
 
 	if (RemainingTime <= 0)
 	{
 		GetWorldTimerManager().ClearTimer(RoundTimerHandle);
-
-		UE_LOG(LogTemp, Log, TEXT("Time's up!"));
 
 		EndRound();
 	}
@@ -418,20 +398,15 @@ void AFightGameMode::EndMatch()
 	if (Player1Wins >= WinsRequired && Player2Wins >= WinsRequired)
 	{
 		MatchResult = EMatchResult::Draw;
-		UE_LOG(LogTemp, Log, TEXT("Match ended in a draw!"));
 	}
 	else if (Player1Wins >= WinsRequired)
 	{
 		MatchResult = EMatchResult::Player1;
-		UE_LOG(LogTemp, Log, TEXT("Player 1 wins the match!"));
 	}
 	else if (Player2Wins >= WinsRequired)
 	{
 		MatchResult = EMatchResult::Player2;
-		UE_LOG(LogTemp, Log, TEXT("Player 2 wins the match!"));
 	}
-
-	UE_LOG(LogTemp, Log, TEXT("Final Score: Player 1: %d | Player 2: %d"), Player1Wins, Player2Wins);
 
 	// slight pause before displaying the end-of-round screen
 	GetWorldTimerManager().SetTimer(MatchEndScreenTimerHandle, this, &AFightGameMode::ShowMatchEndScreen, MatchEndScreenDelay, false);

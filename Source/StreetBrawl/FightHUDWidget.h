@@ -4,10 +4,6 @@
 #include "Blueprint/UserWidget.h"
 #include "FightHUDWidget.generated.h"
 
-/**
- * 
- */
-
 class UProgressBar;
 class UTextBlock;
 class UImage;
