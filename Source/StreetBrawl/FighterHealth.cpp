@@ -27,8 +27,6 @@ void AFighter::ReceiveDamage(float DamageAmount)
 
 	CurrentHealth = FMath::Clamp(CurrentHealth - DamageAmount, 0.0f, MaxHealth);
 
-	UE_LOG(LogTemp, Log, TEXT("%s took %.1f damage. Health: %.1f / %.1f"), *GetName(), DamageAmount, CurrentHealth, MaxHealth);
-
 	if (CurrentHealth <= 0.0f)
 	{
 		if (GameMode)
@@ -41,6 +39,4 @@ void AFighter::ReceiveDamage(float DamageAmount)
 void AFighter::ResetHealth()
 {
 	CurrentHealth = MaxHealth;
-
-	UE_LOG(LogTemp, Log, TEXT("%s health reset to %.1f / %.1f"), *GetName(), CurrentHealth, MaxHealth);
 }

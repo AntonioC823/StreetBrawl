@@ -29,6 +29,12 @@ Backup/
 .DS_Store
 Thumbs.db
 
+# Local MCP configuration
+.mcp.json
+
+# Visual Studio upgrade logs
+UpgradeLog*.htm
+
 # Visual Studio generated files
 .vsconfig
 Content/Character_Animations/RTG_UEFN_To_Manny.uasset
