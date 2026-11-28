@@ -26,6 +26,13 @@ public:
 	UPROPERTY(BlueprintReadWrite, EditAnywhere, Category = "Fighters")
 	TSubclassOf<AFighter> SelectedP2Fighter;
 
+	// Input device each player picked on the character select screen. False means keyboard.
+	UPROPERTY(BlueprintReadWrite, EditAnywhere, Category = "Input")
+	bool bPlayer1UsesGamepad = false;
+
+	UPROPERTY(BlueprintReadWrite, EditAnywhere, Category = "Input")
+	bool bPlayer2UsesGamepad = false;
+
 
 	UPROPERTY(EditDefaultsOnly, Category = "Loading Screen")
 	TSubclassOf<UUserWidget> LoadingWidgetClass;
