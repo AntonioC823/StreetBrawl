@@ -202,6 +202,10 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "Fighter|Input")
 	TObjectPtr<UInputMappingContext> GamepadMappingContext;
 
+	// Same layout as GamepadMappingContext but using the Player 2 actions (IA_P2_*).
+	UPROPERTY(EditDefaultsOnly, Category = "Fighter|Input")
+	TObjectPtr<UInputMappingContext> Player2GamepadMappingContext;
+
     // Movement settings
     UPROPERTY(EditDefaultsOnly, Category = "Fighter|Movement",
         meta = (ClampMin = "0.0"))

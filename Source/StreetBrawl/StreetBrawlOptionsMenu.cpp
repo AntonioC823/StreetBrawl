@@ -61,8 +61,8 @@ UStreetBrawlOptionsMenu::UStreetBrawlOptionsMenu(const FObjectInitializer& Objec
 	};
 	AddContext(LOCTEXT("P1Keyboard", "Player 1 - Keyboard"), TEXT("/Game/Input/IMC_P1_Keyboard.IMC_P1_Keyboard"));
 	AddContext(LOCTEXT("P2Keyboard", "Player 2 - Keyboard"), TEXT("/Game/Input/IMC_P2_Keyboard.IMC_P2_Keyboard"));
-	AddContext(LOCTEXT("P1Gamepad", "Player 1 - Gamepad"), TEXT("/Game/Input/IMC_Gamepad.IMC_Gamepad"), 0);
-	AddContext(LOCTEXT("P2Gamepad", "Player 2 - Gamepad"), TEXT("/Game/Input/IMC_Gamepad.IMC_Gamepad"), 1);
+	AddContext(LOCTEXT("P1Gamepad", "Player 1 - Gamepad"), TEXT("/Game/Input/IMC_Gamepad.IMC_Gamepad"));
+	AddContext(LOCTEXT("P2Gamepad", "Player 2 - Gamepad"), TEXT("/Game/Input/IMC_P2_Gamepad.IMC_P2_Gamepad"));
 
 	NormalStyle = OptionsStyle::MakeButtonStyle(OptionsStyle::ButtonBase, OptionsStyle::AccentDark, OptionsStyle::Accent);
 	FocusedStyle = OptionsStyle::MakeButtonStyle(OptionsStyle::Accent, OptionsStyle::Accent, OptionsStyle::AccentDark);
