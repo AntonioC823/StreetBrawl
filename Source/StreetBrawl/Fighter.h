@@ -98,7 +98,6 @@ protected:
     virtual void BeginPlay() override;
 	virtual void Landed(const FHitResult& Hit) override;
 
-    // Combat collision
 	// Attack hitboxes
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Fighter|Combat|Hitboxes")
 	TArray<TObjectPtr<UBoxComponent>> Hitboxes;
@@ -207,24 +206,22 @@ protected:
 	TObjectPtr<UInputMappingContext> Player2GamepadMappingContext;
 
     // Movement settings
-    UPROPERTY(EditDefaultsOnly, Category = "Fighter|Movement",
-        meta = (ClampMin = "0.0"))
+    UPROPERTY(EditDefaultsOnly, Category = "Fighter|Movement", meta = (ClampMin = "0.0"))
     float HoldThreshold = 0.15f;
 
-    UPROPERTY(EditDefaultsOnly, Category = "Fighter|Movement",
-        meta = (ClampMin = "0.0"))
+	UPROPERTY(EditDefaultsOnly, Category = "Fighter|Movement", meta = (ClampMin = "0.0"))
+	float CrouchTapWindow = 0.125f;
+
+    UPROPERTY(EditDefaultsOnly, Category = "Fighter|Movement", meta = (ClampMin = "0.0"))
     float DoubleTapWindow = 0.25f;
 
-    UPROPERTY(EditDefaultsOnly, Category = "Fighter|Movement",
-        meta = (ClampMin = "0.0"))
+    UPROPERTY(EditDefaultsOnly, Category = "Fighter|Movement", meta = (ClampMin = "0.0"))
     float SidestepDuration = 0.18f;
 
-    UPROPERTY(EditDefaultsOnly, Category = "Fighter|Movement",
-        meta = (ClampMin = "0.0", ClampMax = "1.0"))
+    UPROPERTY(EditDefaultsOnly, Category = "Fighter|Movement", meta = (ClampMin = "0.0", ClampMax = "1.0"))
     float SidewalkInwardStrength = 0.2f;
 
-    UPROPERTY(EditDefaultsOnly, Category = "Fighter|Movement",
-        meta = (ClampMin = "0.0"))
+    UPROPERTY(EditDefaultsOnly, Category = "Fighter|Movement", meta = (ClampMin = "0.0"))
     float MinSidewalkDistance = 125.0f;
 
 	UPROPERTY(EditDefaultsOnly, Category = "Fighter|Movement", meta = (ClampMin = "0.0"))
@@ -295,6 +292,17 @@ private:
     bool IsFacingOpponent() const;
 	void SlideOffOpponentHead();
 	void StopMovement();
+	float GetTapWindow(EVerticalDirection Direction) const;
+
+	// Called when movement is blocked; records whether we hit the top of the
+	// opponent's head or their side. Handled in SlideOffOpponentHead.
+	virtual void MoveBlockedBy(const FHitResult& Impact) override;
+
+	bool bHitOpponentTop = false;
+	bool bHitOpponentSide = false;
+
+	// Need to track this to know to keep jump momentum for close upward jumps.
+	bool bPushingAgainstOpponent = false;
 
 	FVector GetCameraRight() const;
 	void CommitJump();
