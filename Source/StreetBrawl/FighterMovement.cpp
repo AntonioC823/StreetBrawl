@@ -75,6 +75,14 @@ void AFighter::SetBlockedByOpponent(bool bBlocked)
 	bBlockedByOpponent = bBlocked;
 }
 
+// Helper that returns the proper time for down and up presses.
+// Down: Returns CrouchTapWindow, the longest Down can be held and still count as a sidestep tap.
+// Up: Returns HoldThreshold, which is the amount of time Up must be held to start a jump.
+float AFighter::GetTapWindow(EVerticalDirection Direction) const
+{
+	return Direction == EVerticalDirection::Down ? CrouchTapWindow : HoldThreshold;
+}
+
 void AFighter::SlideOffOpponentHead()
 {
 	if (!IsValid(Opponent.Get()))
@@ -92,6 +100,9 @@ void AFighter::SlideOffOpponentHead()
 
 	// How far above the top of the head still counts as touching it.
 	constexpr float HeadContactTolerance = 10.0f;
+
+	// How many frames ahead we predict our position, so we react before contact.
+	constexpr float LookAheadFrames = 1.5f;
 
 	const float PlayerFeetZ = GetActorLocation().Z - PlayerCapsule->GetScaledCapsuleHalfHeight();
 
@@ -111,16 +122,83 @@ void AFighter::SlideOffOpponentHead()
 		SetBlockedByOpponent(true);
 	}
 
-	// The head is a dome one radius tall. Only react once our feet are
-	// touching it, so jumping over the opponent (cross-ups) still works.
+	// Where we will be LookAheadFrames frames from now, if we are moving toward them.
+	const float Distance = OpponentOffset.Size();
+	const bool bApproaching = FVector::DotProduct(LockedAirVelocity, OpponentOffset) > 0.0f;
+	const float StepDistance = LockedAirVelocity.Size() * GetWorld()->GetDeltaSeconds();
+	const float NextDistance =
+		FMath::Max(Distance - (bApproaching ? StepDistance * LookAheadFrames : 0.0f), 0.0f);
+
+	// Our feet LookAheadFrames frames from now, so we judge where the contact will happen.
+	const float PredictedFeetZ =
+		PlayerFeetZ + GetCharacterMovement()->Velocity.Z * GetWorld()->GetDeltaSeconds() * LookAheadFrames;
+
+	// Vertical gap between the centers of the two rounded ends when they just touch
+	// at this horizontal distance.
+	const float DomeGap = FMath::Sqrt(
+		FMath::Max(0.0f, FMath::Square(CombinedRadius) - FMath::Square(NextDistance)));
+
+	// Both capsules have rounded ends, so resting on the head's dome puts our feet
+	// up to two radii below its top.
 	const bool bFeetAtHeadHeight =
-		PlayerFeetZ >= OpponentHeadZ - OpponentRadius &&
+		PlayerFeetZ >= OpponentHeadZ - 2.0f * OpponentRadius &&
 		PlayerFeetZ <= OpponentHeadZ + HeadContactTolerance;
 
-	// Capsules standing side by side touch at exactly the combined radius,
-	// so being clearly closer than that means we are over the head.
+	// Slide over the head before touching it, so there is no bounce. The top half
+	// of the dome is within about 0.87 of the combined radius horizontally.
+	// We start a frame or two early, so we don't step onto the dome and slide down it.
+	// A real top hit also counts, as a fallback.
+	const bool bAlreadyOver = Distance < CombinedRadius * 0.85f;
+	const bool bAboutToReachTop =
+		NextDistance < CombinedRadius * 0.85f &&
+		PredictedFeetZ >= OpponentHeadZ - CombinedRadius + DomeGap;
+	const bool bMidSlide = !bBlockedByOpponent && Distance < CombinedRadius;
+
 	const bool bOverHead =
-		bFeetAtHeadHeight && OpponentOffset.Size() < CombinedRadius * 0.95f;
+		(bFeetAtHeadHeight && (bAlreadyOver || bAboutToReachTop || bMidSlide)) ||
+		bHitOpponentTop;
+	bHitOpponentTop = false;
+
+	// Stop the forward momentum when we're about to make contact landing from a jump.
+	// This mitigates a stall from waiting for actual contact.
+	if (!bOverHead &&
+		bAirVelocityLocked &&
+		GetCharacterMovement()->IsFalling() &&
+		bApproaching &&
+		Distance >= CombinedRadius * 0.85f &&
+		NextDistance < CombinedRadius &&
+		PredictedFeetZ <= OpponentHeadZ - CombinedRadius + DomeGap)
+	{
+		bHitOpponentSide = true;
+	}
+
+	bPushingAgainstOpponent = false;
+
+	if (bHitOpponentSide)
+	{
+		bHitOpponentSide = false;
+
+		// If we also hit the head this tick, skip this. Clearing the jump momentum
+		// would make the head slide pick the wrong direction.
+		if (!bOverHead)
+		{
+			FVector& Velocity = GetCharacterMovement()->Velocity;
+			Velocity.X = 0.0f;
+			Velocity.Y = 0.0f;
+
+			if (Velocity.Z > 0.0f)
+			{
+				// Still rising: keep the momentum and go over once the feet clear the head.
+				bPushingAgainstOpponent = true;
+			}
+			else
+			{
+				// Falling and blocked: we can't get over any more, so drop.
+				LockedAirVelocity = FVector::ZeroVector;
+				bAirVelocityLocked = false;
+			}
+		}
+	}
 
 	if (!bOverHead)
 	{
@@ -147,7 +225,7 @@ void AFighter::SlideOffOpponentHead()
 		}
 		else
 		{
-			// Dead centre with no momentum: go past them.
+			// Dead center with no momentum: go past them.
 			HeadSlideSign = FMath::Sign(
 				FVector::DotProduct(GetActorForwardVector(), CameraRight));
 		}
@@ -165,8 +243,31 @@ void AFighter::SlideOffOpponentHead()
 	LockedAirVelocity = CameraRight * HeadSlideSign * SlideSpeed;
 	bAirVelocityLocked = true;
 
-	// Deactivate collision with opponent until landing.
 	SetBlockedByOpponent(false);
+}
+
+// Called by the character movement while moving, so only record what we hit.
+// SlideOffOpponentHead acts on it on the next Tick.
+void AFighter::MoveBlockedBy(const FHitResult& Impact)
+{
+	Super::MoveBlockedBy(Impact);
+
+	if (!GetCharacterMovement()->IsFalling() ||
+		!IsValid(Opponent.Get()) ||
+		Impact.GetActor() != Opponent.Get())
+	{
+		return;
+	}
+
+	// A surface normal Z of 0.5 or more is the top half of the head dome.
+	if (Impact.ImpactNormal.Z >= 0.5f)
+	{
+		bHitOpponentTop = true;
+	}
+	else
+	{
+		bHitOpponentSide = true;
+	}
 }
 
 FVector AFighter::GetCameraRight() const
@@ -224,6 +325,15 @@ void AFighter::LockJumpMomentum()
 	}
 
 	FVector& Velocity = GetCharacterMovement()->Velocity;
+
+	// Held against the opponent: stand still sideways, but keep the momentum.
+	if (bPushingAgainstOpponent)
+	{
+		Velocity.X = 0.0f;
+		Velocity.Y = 0.0f;
+		return;
+	}
+
 	Velocity.X = LockedAirVelocity.X;
 	Velocity.Y = LockedAirVelocity.Y;
 }
@@ -231,6 +341,10 @@ void AFighter::LockJumpMomentum()
 void AFighter::Landed(const FHitResult& Hit)
 {
 	Super::Landed(Hit);
+
+	bHitOpponentTop = false;
+	bHitOpponentSide = false;
+	bPushingAgainstOpponent = false;
 
 	bAirVelocityLocked = false;
 	HeadSlideSign = 0.0f;
@@ -274,12 +388,15 @@ void AFighter::Tick(float DeltaTime)
 	}
 
     const float CurrentTime = GetWorld()->GetTimeSeconds();
-
-    // A quick tap can sidestep; a hold jumps or crouches.
-    if (CurrentMovementState == EFighterMovementState::PendingTapOrHold &&
-        CurrentTime - VerticalPressTime >= HoldThreshold)
+	const float TapWindow = GetTapWindow(ActiveVerticalDirection);
+   
+	// Down crouches instantly, but will cancel out with a sidestep if tapped. 
+	// Up must be held for HoldThreshold seconds to jump.
+	if (CurrentMovementState == EFighterMovementState::PendingTapOrHold &&
+		CurrentTime - VerticalPressTime >= TapWindow)
     {
         LastSidestepTime = -1000.0f;
+
 
         if (ActiveVerticalDirection == EVerticalDirection::Up)
         {
@@ -322,25 +439,6 @@ void AFighter::Tick(float DeltaTime)
     }
 
     const FVector DirectionToOpponent = OpponentOffset.GetSafeNormal();
-
-	/*
-	* The below code isn't needed anymore since we auto face the opponent on every tick.
-	* Might be useful in the future though if we implement the back turned state.
-	* 
-    const FRotator TargetRotation(
-        0.0f,
-        DirectionToOpponent.Rotation().Yaw,
-        0.0f
-    );
-
-    SetActorRotation(FMath::RInterpTo(
-        GetActorRotation(),
-        TargetRotation,
-        DeltaTime,
-        12.0f
-    ));
-
-	*/
 
 	// Get the camera's direction.
 	APlayerController* CameraController =
@@ -396,6 +494,7 @@ void AFighter::Tick(float DeltaTime)
     }
 
     AddMovementInput(MoveDirection.GetSafeNormal(), 1.0f);
+
 }
 
 // Stop existing movement when on the ground
@@ -637,9 +736,15 @@ void AFighter::HandleVerticalReleased(EVerticalDirection InputDirection)
     case EFighterMovementState::PendingTapOrHold:
     {
         const float HeldTime = CurrentTime - VerticalPressTime;
+		const float TapWindow = GetTapWindow(InputDirection);
 		AFightGameMode* GameMode = Cast<AFightGameMode>(GetWorld()->GetAuthGameMode());
 
-        if (HeldTime < HoldThreshold &&
+		if (InputDirection == EVerticalDirection::Down)
+		{
+			UnCrouch();
+		}
+
+        if (HeldTime < TapWindow &&
             bSidestepAllowedForPress &&
             !bHorizontalInputHeld &&
             IsFacingOpponent() &&

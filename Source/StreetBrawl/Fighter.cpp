@@ -176,6 +176,9 @@ void AFighter::ResetMovementState()
 	StopJumping();
 	UnCrouch();
 	GetCharacterMovement()->StopMovementImmediately();
+	bHitOpponentTop = false;
+	bHitOpponentSide = false;
+	bPushingAgainstOpponent = false;
 	bAirVelocityLocked = false;
 	HeadSlideSign = 0.0f;
 	LockedAirVelocity = FVector::ZeroVector;
