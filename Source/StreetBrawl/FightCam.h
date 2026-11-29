@@ -34,32 +34,36 @@ public:
 
     UPROPERTY(EditAnywhere, Category = "Configure Camera",
         meta = (DisplayPriority = "4", ClampMin = "0.0"))
-    float BaseDistance = 200.0f;
+    float MaxDistance = 700.0f;
 
     UPROPERTY(EditAnywhere, Category = "Configure Camera",
         meta = (DisplayPriority = "5", ClampMin = "0.0"))
+    float BaseDistance = 200.0f;
+
+    UPROPERTY(EditAnywhere, Category = "Configure Camera",
+        meta = (DisplayPriority = "6", ClampMin = "0.0"))
     float ZoomMultiplier = 0.5f;
 
     UPROPERTY(EditAnywhere, Category = "Configure Camera",
-        meta = (DisplayPriority = "6"))
+        meta = (DisplayPriority = "7"))
     float HeightOffset = 20.0f;
 
     UPROPERTY(EditAnywhere, Category = "Configure Camera",
-        meta = (DisplayPriority = "7", ClampMin = "0.0"))
+        meta = (DisplayPriority = "8", ClampMin = "0.0"))
     float SmoothSpeed = 3.0f;
 
     // Camera rotation
     UPROPERTY(EditAnywhere, Category = "Configure Camera",
-        meta = (DisplayPriority = "8",
+        meta = (DisplayPriority = "9",
             ClampMin = "0.0", ClampMax = "90.0"))
     float RotationDeadZone = 4.0f;
 
     UPROPERTY(EditAnywhere, Category = "Configure Camera",
-        meta = (DisplayPriority = "9", ClampMin = "0.0"))
+        meta = (DisplayPriority = "10", ClampMin = "0.0"))
     float RecenterDelay = 0.1f;
 
     UPROPERTY(EditAnywhere, Category = "Configure Camera",
-        meta = (DisplayPriority = "10", ClampMin = "0.0"))
+        meta = (DisplayPriority = "11", ClampMin = "0.0"))
     float RotationSmoothSpeed = 7.0f;
 
 protected:

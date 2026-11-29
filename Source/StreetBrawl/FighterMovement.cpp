@@ -11,7 +11,6 @@
 #include "FightGameMode.h"
 
 
-// Facing
 FVector AFighter::GetHorizontalOpponentOffset() const
 {
     if (!IsValid(Opponent.Get()))
@@ -246,6 +245,36 @@ void AFighter::SlideOffOpponentHead()
 	SetBlockedByOpponent(false);
 }
 
+void AFighter::KeepWithinMaxDistance()
+{
+	if (!IsValid(Opponent.Get()))
+	{
+		return;
+	}
+
+	const FVector OpponentOffset = GetHorizontalOpponentOffset();
+	const float Distance = OpponentOffset.Size();
+
+	if (Distance <= MaxOpponentDistance)
+	{
+		return;
+	}
+
+	const FVector ToOpponent = OpponentOffset / Distance;
+
+	// Step back toward the opponent, onto the limit.
+	AddActorWorldOffset(ToOpponent * (Distance - MaxOpponentDistance), true);
+
+	// Stop pushing outward, so we don't fight the limit every frame.
+	FVector& Velocity = GetCharacterMovement()->Velocity;
+	const float AwaySpeed = -FVector::DotProduct(Velocity, ToOpponent);
+
+	if (AwaySpeed > 0.0f)
+	{
+		Velocity += ToOpponent * AwaySpeed;
+	}
+}
+
 // Called by the character movement while moving, so only record what we hit.
 // SlideOffOpponentHead acts on it on the next Tick.
 void AFighter::MoveBlockedBy(const FHitResult& Impact)
@@ -359,6 +388,7 @@ void AFighter::Tick(float DeltaTime)
     FaceOpponent();
 	SlideOffOpponentHead();
 	LockJumpMomentum();
+	KeepWithinMaxDistance();
 
 	AFightGameMode* GameMode = Cast<AFightGameMode>(GetWorld()->GetAuthGameMode());
 
@@ -493,6 +523,10 @@ void AFighter::Tick(float DeltaTime)
         MoveDirection += DirectionToOpponent * SidewalkInwardStrength * ApproachFactor;
     }
 
+    // A held sidestep (sidewalking) is slower than a tap.
+    GetCharacterMovement()->MaxWalkSpeed =
+        CurrentMovementState == EFighterMovementState::Sidewalking ? SidewalkSpeed : SidestepSpeed;
+
     AddMovementInput(MoveDirection.GetSafeNormal(), 1.0f);
 
 }
@@ -566,6 +600,15 @@ void AFighter::Move(const FInputActionValue& Value)
     const FVector CameraRight =
         FRotator(0.0f, CameraRotation.Yaw, 0.0f)
         .RotateVector(FVector::RightVector);
+
+    // Walking toward the opponent is faster than walking away.
+    const FVector InputWorldDirection = CameraRight * InputDirection.X;
+
+    const bool bWalkingToward =
+        FVector::DotProduct(InputWorldDirection, GetHorizontalOpponentOffset()) >= 0.0f;
+
+    GetCharacterMovement()->MaxWalkSpeed =
+        bWalkingToward ? ForwardWalkSpeed : BackwardWalkSpeed;
 
     AddMovementInput(CameraRight, InputDirection.X);
 }
