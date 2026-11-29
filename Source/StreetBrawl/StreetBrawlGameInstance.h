@@ -8,6 +8,7 @@ class UUserWidget;
 class USoundClass;
 class USoundMix;
 class AFighter;
+class IInputProcessor;
 
 UCLASS()
 class STREETBRAWL_API UStreetBrawlGameInstance : public UGameInstance
@@ -16,6 +17,24 @@ class STREETBRAWL_API UStreetBrawlGameInstance : public UGameInstance
 
 public:
 	virtual void Init() override;
+	virtual void Shutdown() override;
+
+	// Back navigation (Esc / gamepad B). Stage Select goes back to Character Select; Character Select
+	// goes back to the main menu once there is no character pick left for its own Back handling to undo.
+	UPROPERTY(EditDefaultsOnly, Category = "Menu Navigation")
+	FName MainMenuMap = TEXT("/Game/UI/TitleScreen");
+
+	UPROPERTY(EditDefaultsOnly, Category = "Menu Navigation")
+	FName CharacterSelectMap = TEXT("/Game/UI/CharacterSelect");
+
+	UPROPERTY(EditDefaultsOnly, Category = "Menu Navigation")
+	FName StageSelectMap = TEXT("/Game/UI/StageSelect");
+
+	// Called by the input processor when Back is pressed. Returns true if the key was consumed.
+	bool HandleMenuBack();
+
+	// Called every Slate tick to finish a pending Character Select back press.
+	void TickMenuBack();
 
 	UPROPERTY(BlueprintReadWrite, EditAnywhere)
 	FString SelectedStage;
@@ -54,4 +73,17 @@ public:
 private:	
 	void BeginLoadingScreen(const FString& MapName);
 	void EndLoadingScreen(UWorld* LoadedWorld);
+
+	void OpenMenuMap(FName MapPath);
+	UUserWidget* FindCharacterSelectScreen() const;
+	static FString SnapshotWidgetState(UUserWidget* Widget);
+
+	TSharedPtr<IInputProcessor> MenuBackProcessor;
+
+	// Character Select's own Back handling (undo last pick) runs after ours, so we record its state,
+	// let the key through, and leave for the main menu a couple of frames later only if nothing changed.
+	TWeakObjectPtr<UUserWidget> PendingBackWidget;
+	FString PendingBackSnapshot;
+	int32 PendingBackTicks = 0;
+	bool bMenuTravelPending = false;
 };
