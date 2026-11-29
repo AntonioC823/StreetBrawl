@@ -230,6 +230,23 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "Fighter|Movement", meta = (ClampMin = "0.0"))
 	float JumpHorizontalSpeed = 450.0f;
 
+	UPROPERTY(EditDefaultsOnly, Category = "Fighter|Movement", meta = (ClampMin = "0.0"))
+	float ForwardWalkSpeed = 450.0f;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Fighter|Movement", meta = (ClampMin = "0.0"))
+	float BackwardWalkSpeed = 380.0f;
+
+	// A tap sidestep's speed.
+	UPROPERTY(EditDefaultsOnly, Category = "Fighter|Movement", meta = (ClampMin = "0.0"))
+	float SidestepSpeed = 450.0f;
+
+	// The speed while sidewalking (direction held)
+	UPROPERTY(EditDefaultsOnly, Category = "Fighter|Movement", meta = (ClampMin = "0.0"))
+	float SidewalkSpeed = 300.0f;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Fighter|Movement", meta = (ClampMin = "0.0"))
+	float MaxOpponentDistance = 800.0f;
+
 private:
     // Input and movement state
     enum class EVerticalDirection : uint8
@@ -291,6 +308,7 @@ private:
     FVector GetHorizontalOpponentOffset() const;
     bool IsFacingOpponent() const;
 	void SlideOffOpponentHead();
+	void KeepWithinMaxDistance();
 	void StopMovement();
 	float GetTapWindow(EVerticalDirection Direction) const;
 

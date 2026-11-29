@@ -22,7 +22,7 @@ AFighter::AFighter()
     bUseControllerRotationYaw = false;
     GetCharacterMovement()->bOrientRotationToMovement = false;
     GetCharacterMovement()->bUseControllerDesiredRotation = false;
-    GetCharacterMovement()->MaxWalkSpeed = 450.0f;
+    GetCharacterMovement()->MaxWalkSpeed = ForwardWalkSpeed;
 	GetCharacterMovement()->MaxWalkSpeedCrouched = 0.0f;
     GetCharacterMovement()->JumpZVelocity = 750.0f;
     GetCharacterMovement()->GravityScale = 1.5f;

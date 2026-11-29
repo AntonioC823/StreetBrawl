@@ -16,8 +16,9 @@ float AFightCam::CalculateCameraDistance(
     const float HorizontalSeparation =
         FVector::Dist2D(Player1Position, Player2Position);
 
-    return FMath::Max(
-        MinDistance, (BaseDistance + HorizontalSeparation * ZoomMultiplier)
+    return FMath::Min(
+        MaxDistance,
+        FMath::Max(MinDistance, BaseDistance + HorizontalSeparation * ZoomMultiplier)
     );
 }
 
